@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Prepares an Amp orb for Reaper.
+#
+# Reaper is a macOS-only app (AppKit, SwiftUI, Darwin APIs), so it cannot be
+# built or tested on a Linux orb; that needs Xcode on macOS (see CI). This
+# installs a Linux Swift toolchain so agents can syntax-check sources with
+# `swiftc -parse` and lint them with `swift-format lint`.
+set -euo pipefail
+
+SWIFT_VERSION=6.4.3
+SWIFT_ROOT=/opt/swift
+
+step() { printf '\n==> %s\n' "$*"; }
+timed() { local start=$SECONDS; "$@"; printf '    (%ss)\n' "$((SECONDS - start))"; }
+
+install_apt_packages() {
+  # Swift's documented Debian dependencies; g++ pulls in the libstdc++ headers.
+  local packages=(binutils g++ libc6-dev libcurl4-openssl-dev libedit-dev libncurses-dev
+    libpython3-dev libsqlite3-dev libxml2-dev pkg-config tzdata uuid-dev zlib1g-dev)
+  local missing=()
+  for p in "${packages[@]}"; do
+    dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q 'install ok installed' || missing+=("$p")
+  done
+  if ((${#missing[@]})); then
+    echo "    installing: ${missing[*]}"
+    sudo apt-get update -qq
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
+  else
+    echo "    all present"
+  fi
+}
+
+install_swift() {
+  if [[ -x $SWIFT_ROOT/usr/bin/swift ]] && "$SWIFT_ROOT/usr/bin/swift" --version 2>/dev/null | grep -q "Swift version $SWIFT_VERSION "; then
+    echo "    Swift $SWIFT_VERSION already installed"
+  else
+    local os
+    os="$(. /etc/os-release && echo "${ID}${VERSION_ID}")"
+    local name="swift-${SWIFT_VERSION}-RELEASE-${os}"
+    local url="https://download.swift.org/swift-${SWIFT_VERSION}-release/${os}/swift-${SWIFT_VERSION}-RELEASE/${name}.tar.gz"
+    echo "    downloading $url"
+    local tmp
+    tmp="$(mktemp -d)"
+    curl -fsSL --compressed "$url" | tar -xz -C "$tmp"
+    sudo rm -rf "$SWIFT_ROOT"
+    sudo mv "$tmp/$name" "$SWIFT_ROOT"
+    rmdir "$tmp"
+  fi
+  for bin in swift swiftc swift-format sourcekit-lsp; do
+    sudo ln -sf "$SWIFT_ROOT/usr/bin/$bin" "/usr/local/bin/$bin"
+  done
+}
+
+step "System packages for the Swift toolchain"
+timed install_apt_packages
+
+step "Swift $SWIFT_VERSION toolchain"
+timed install_swift
+
+step "Done"
+swift --version

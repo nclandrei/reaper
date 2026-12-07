@@ -30,3 +30,6 @@ Package.resolved
 .DS_Store
 *.swp
 *~
+
+# Amp
+.amp/portals/*

@@ -462,7 +462,8 @@ enum OrbitBubblePainter {
             )
         }
         // The face goes dark as it turns away.
-        coin.fill(disc(c, r), with: .color(.black.opacity(0.4 * (1 - abs(turn)))))
+        let shade: Double = 0.4 * (1 - abs(Double(turn)))
+        coin.fill(disc(c, r), with: .color(.black.opacity(shade)))
     }
 
     // MARK: - Critters

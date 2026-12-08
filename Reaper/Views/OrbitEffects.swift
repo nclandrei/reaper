@@ -559,7 +559,8 @@ enum OrbitEffects {
         var layer = context
         layer.opacity *= opacity
         layer.addFilter(.shadow(color: .black.opacity(0.5), radius: 1, y: 1))
-        layer.draw(label, at: CGPoint(x: 0, y: icon / 2 - nameShift * k + 2 * k + 6 * k))
+        let underIcon: CGFloat = icon / 2 - nameShift * k
+        layer.draw(label, at: CGPoint(x: 0, y: underIcon + 8 * k))
     }
 
     private static func square(_ center: CGPoint, _ r: CGFloat) -> CGRect {

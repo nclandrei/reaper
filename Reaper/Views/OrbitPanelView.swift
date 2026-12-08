@@ -545,16 +545,19 @@ struct OrbitPanelView: View {
     /// `aside` is how far a hold on another bubble has come, 0 to 1: the rest step back.
     private func bubble(_ item: OrbitEngine.Item, pose: OrbitHoldEffect.Pose, aside: Double) -> some View {
         let ball = item.ball
-        let faded = (1 - 0.86 * ball.dim) * (1 - 0.3 * aside)
-        let bloom = reduceMotion ? 1 : Self.bloomScale(ball.bloom)
-        let arrived = reduceMotion ? 1 : min(1, max(0, ball.bloom * 4))
+        let dim = Double(ball.dim)
+        let faded: Double = (1 - 0.86 * dim) * (1 - 0.3 * aside)
+        let saturation: Double = (1 - 0.7 * dim) * (1 - 0.35 * aside) * pose.saturation
+        let bloom: CGFloat = reduceMotion ? 1 : Self.bloomScale(ball.bloom)
+        let arrived: Double = reduceMotion ? 1 : Double(min(1, max(0, ball.bloom * 4)))
+        let size: CGFloat = ball.scale * (1 + 0.05 * ball.lift) * pose.scale * bloom
 
         return OrbitBubble(group: item.group, ball: ball)
-            .saturation((1 - 0.7 * ball.dim) * (1 - 0.35 * aside) * pose.saturation)
+            .saturation(saturation)
             .accessibilityHidden(true)
-            .scaleEffect(ball.scale * (1 + 0.05 * ball.lift) * pose.scale * bloom)
+            .scaleEffect(size)
             .opacity(faded * arrived)
-            .zIndex(ball.lift)
+            .zIndex(Double(ball.lift))
             .position(center(of: item, pose: pose))
     }
 

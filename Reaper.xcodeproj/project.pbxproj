@@ -8,8 +8,14 @@
 
 /* Begin PBXBuildFile section */
 		0183549DFC7B5C56B5E0B75F /* ReaperApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02535DFB2E24AF01017B3E4E /* ReaperApp.swift */; };
+		138139B57E9A04E8EB13A63A /* HeatmapPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 847C04616E038E3B5E3C1E6F /* HeatmapPanelView.swift */; };
+		1387C61AD21F429C701EEEB0 /* GroupMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70F11B0A4A6ED710829B8E33 /* GroupMenu.swift */; };
+		1544EA0E2986D640DE46FB13 /* OrbitBubblePainter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D63B74BE9D690AF35EE201B2 /* OrbitBubblePainter.swift */; };
+		15531DD59D40B965C9B5266E /* WindowChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E0CCB9F6077E87517829FC6 /* WindowChrome.swift */; };
+		19D93A4B48A0229C9E1C71D1 /* OrbitEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C32B6B03B9B499778576ED07 /* OrbitEngine.swift */; };
 		1D85223E2E05DB0C13EBA6A5 /* ThreatGroupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3316B3EFC8D50EA4C27A2382 /* ThreatGroupView.swift */; };
 		246960DAD8654DD63B2545AF /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B695AC99AF8F9A4052083D1C /* SettingsView.swift */; };
+		272D45908FDB6414331157A2 /* OrbitBubbleStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4242FE59C51030AF280DD942 /* OrbitBubbleStyle.swift */; };
 		30F737B4A95260C38F23D6ED /* MenuBarRendererTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C31E9CDCACE252068BE93A33 /* MenuBarRendererTests.swift */; };
 		31C9AA6414A40DAE50F19C3C /* UpdaterServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EFF832609E2B79DB4D44F8A /* UpdaterServiceTests.swift */; };
 		325F61C9C0F16F7725DE8B60 /* SettingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 019E2E8BEFB3D6EDC7D2694F /* SettingsViewModel.swift */; };
@@ -19,12 +25,15 @@
 		4755CB7FF08D516827425BED /* ProcessKillerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E0669ACC15319BE9FBAB982 /* ProcessKillerTests.swift */; };
 		52CC6BB331CF8A142161A4A1 /* HeatmapGridView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99089E09A4A3D8EBE4289570 /* HeatmapGridView.swift */; };
 		53F4DAD62EC1451ABC81FF18 /* HeatLevel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDAA9F3E2F6C38A1222FF24F /* HeatLevel.swift */; };
+		554529AAA4C5EDCD20DF051D /* DomeGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F24C4ED300F7976B4CD7416 /* DomeGeometry.swift */; };
 		58033BB08B0CBAE0FE9C9680 /* ThreatLevel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94655A4708E1B989846D5851 /* ThreatLevel.swift */; };
 		5960B9745722CD899F2D1910 /* KeyboardShortcuts in Frameworks */ = {isa = PBXBuildFile; productRef = 078DB400CE8750B89B5863D8 /* KeyboardShortcuts */; };
 		5B7C91FF1FBC1D2FBA597ECE /* ProcessRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41139568030E7AE7502FE8AC /* ProcessRowView.swift */; };
 		616CD58930A16F94235DBEF0 /* UsageBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA1FE9D0843B54EC16D19A87 /* UsageBar.swift */; };
 		624BEACF67AE22692018C63F /* ProcessKiller.swift in Sources */ = {isa = PBXBuildFile; fileRef = F32CAE203CE1F840C1F9122B /* ProcessKiller.swift */; };
 		64B4191B733FE1823ECD0091 /* HeaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 132771EC7A1B088A383C73B0 /* HeaderView.swift */; };
+		64F8208833A1B78656012B6C /* IconColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCFDA2E2C3693EA7EB19B27F /* IconColor.swift */; };
+		6DB6DE6353D2887939C8E941 /* WindowBrief.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED6C3F9289BB5FBF6964840A /* WindowBrief.swift */; };
 		6E27E2D1A74553A4637ACA8A /* MenuBarStyleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF5873840E8DF49DABD5AF2B /* MenuBarStyleTests.swift */; };
 		6F30B27E751AF8D57702719A /* HeatmapTileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FBD260E56469155952AECA5 /* HeatmapTileView.swift */; };
 		70484DB2468B8E7E6DE097A2 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D82BD2638571BB0DC4025FD /* ContentView.swift */; };
@@ -32,24 +41,36 @@
 		783529FE0525E2182348DE01 /* ProcessInfoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71A0A956988368A8DC8DDAF3 /* ProcessInfoTests.swift */; };
 		7C34953CB0EB99D2446F459A /* ThermalOverviewBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29A0866889D8204BB6F14127 /* ThermalOverviewBar.swift */; };
 		7F6D552BCACE67501099EC17 /* TileLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BEDCC43DA0B2E5C7960959C /* TileLayout.swift */; };
+		7FE1CDDC1210F6EFF6C1A753 /* OrbitEffects.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C4FE065CE45C2C5DDF0E346 /* OrbitEffects.swift */; };
 		8175508D38BD563E08981E9A /* Formatters.swift in Sources */ = {isa = PBXBuildFile; fileRef = 753E942FEEC266E892DB4DA6 /* Formatters.swift */; };
 		819E8492250FF70417F24C56 /* ProcessGroupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D6AF2FCD45AFC0239D726AB /* ProcessGroupView.swift */; };
 		90DD5E24E81670AA3AD6D866 /* LaunchAtLoginManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FA95D8B90F5F956483A35F7 /* LaunchAtLoginManager.swift */; };
 		95444BE7BB4D4F6D51628A55 /* ProcessInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = B984ADDBD7451A79B448B800 /* ProcessInfo.swift */; };
+		963298118518713EC522D1CA /* LabHooks.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBCFC2FDB3BE3D6FF1153A59 /* LabHooks.swift */; };
 		9883DE79CB938DF90524552E /* UpdaterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F33E2B2FF6A3EF7B0F6FBF22 /* UpdaterService.swift */; };
 		A026D9D17BDB7183E583EB09 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 1E2549C4FAF9C7D142A69C48 /* Sparkle */; };
 		A0E2FA0E7AE05FA868044415 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B7C9C1E516BE5583B41E9F37 /* Assets.xcassets */; };
+		A6A57FD3FCFB2DDAC80B5AF4 /* PanelDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C3918BA69B37216D7B623C9 /* PanelDesign.swift */; };
+		AD1CE92CE995823588D19C53 /* BurnTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6132E8BC81EBDF119D14E33 /* BurnTracker.swift */; };
 		B1AEDC48F83CEC12DCC3D629 /* HotkeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB9687DD60EA6C72B8561235 /* HotkeyManager.swift */; };
+		B1B0A074FD630717D9BA9FA4 /* WindowOpen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDD683AC92543C6D0BD3943F /* WindowOpen.swift */; };
+		BE89E21B63EE86BBF213A0AA /* PulsePanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CE91818DF3797C789F1054F /* PulsePanelView.swift */; };
+		C22D9F2AA9A4732BE51D431A /* WindowSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C937C87A124BEB8A9E16356A /* WindowSettings.swift */; };
 		C3975BB31A63A4CCC5D5FCBC /* MenuBarStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = F074C9E28E8931C16696B3C4 /* MenuBarStyle.swift */; };
+		C440FC40FFF4A9484085E708 /* WindowDials.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12C530789F4CC86ABD5D4865 /* WindowDials.swift */; };
 		D0F812EA4BFFD741DC247877 /* AppGroupsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB239FF3AC4BB9EF79F8028 /* AppGroupsTests.swift */; };
 		D2F3683A7614C6A689C91448 /* ReapForceKillTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03138828570342BEA4DEE5A7 /* ReapForceKillTests.swift */; };
 		D68DA591BACE940622D5BF54 /* SortOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = D113CB18C4D129B687EDE091 /* SortOrder.swift */; };
 		DA3B854D26BE112E9EFBADF1 /* SystemStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33445D829F8B7284967778BC /* SystemStats.swift */; };
 		DBC989C26E2E5DD0FA3B5A19 /* ProcessGroupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F04155E41B89E9D5B30CA78A /* ProcessGroupTests.swift */; };
+		DF67BE1678B3131C1F62CFF9 /* WindowStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8837B95C5FBB72402A581918 /* WindowStyle.swift */; };
+		E12DA84CE7A20F095439293C /* OrbitPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01B9F482829AE0C6149DA0DA /* OrbitPanelView.swift */; };
 		EAF7BC6E43800BF935A1A1DD /* KillButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72A6EBF6C5EBEE11064AC31B /* KillButton.swift */; };
 		EB6E7F738750967152F14385 /* SortOrderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0945F483AEEDBCF050F3D68 /* SortOrderTests.swift */; };
+		F105EEED27EE1C534C33D0CF /* BurnTrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA6EB18DE042ADD512F9703E /* BurnTrackerTests.swift */; };
 		F287425CAFF242B6252E3EBE /* ProcessMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8E6F2CFDB4628F6B755CDB9 /* ProcessMonitor.swift */; };
 		F44F8CADD0D0C9421D75180A /* ProcessGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE9A1C3788BB71740BC36C0C /* ProcessGroup.swift */; };
+		F478C6C43A737B9D56D626B4 /* WindowDome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56966AC7FBD04196CC3E2D0C /* WindowDome.swift */; };
 		F7BD0051160622A500BEEF46 /* ProcessListViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16CE9B2AAC922670FA6095F5 /* ProcessListViewModel.swift */; };
 /* End PBXBuildFile section */
 
@@ -65,11 +86,16 @@
 
 /* Begin PBXFileReference section */
 		019E2E8BEFB3D6EDC7D2694F /* SettingsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViewModel.swift; sourceTree = "<group>"; };
+		01B9F482829AE0C6149DA0DA /* OrbitPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitPanelView.swift; sourceTree = "<group>"; };
 		02535DFB2E24AF01017B3E4E /* ReaperApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaperApp.swift; sourceTree = "<group>"; };
 		03138828570342BEA4DEE5A7 /* ReapForceKillTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReapForceKillTests.swift; sourceTree = "<group>"; };
 		072E935C9171325788E13173 /* FormattersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormattersTests.swift; sourceTree = "<group>"; };
+		0CE91818DF3797C789F1054F /* PulsePanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PulsePanelView.swift; sourceTree = "<group>"; };
+		0E0CCB9F6077E87517829FC6 /* WindowChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowChrome.swift; sourceTree = "<group>"; };
+		12C530789F4CC86ABD5D4865 /* WindowDials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowDials.swift; sourceTree = "<group>"; };
 		132771EC7A1B088A383C73B0 /* HeaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeaderView.swift; sourceTree = "<group>"; };
 		16CE9B2AAC922670FA6095F5 /* ProcessListViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessListViewModel.swift; sourceTree = "<group>"; };
+		1C3918BA69B37216D7B623C9 /* PanelDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelDesign.swift; sourceTree = "<group>"; };
 		26E4C3BB75664EA926E967EE /* LaunchAtLoginTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchAtLoginTests.swift; sourceTree = "<group>"; };
 		29A0866889D8204BB6F14127 /* ThermalOverviewBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThermalOverviewBar.swift; sourceTree = "<group>"; };
 		2E0669ACC15319BE9FBAB982 /* ProcessKillerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessKillerTests.swift; sourceTree = "<group>"; };
@@ -79,33 +105,49 @@
 		33445D829F8B7284967778BC /* SystemStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemStats.swift; sourceTree = "<group>"; };
 		3D6AF2FCD45AFC0239D726AB /* ProcessGroupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessGroupView.swift; sourceTree = "<group>"; };
 		41139568030E7AE7502FE8AC /* ProcessRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessRowView.swift; sourceTree = "<group>"; };
+		4242FE59C51030AF280DD942 /* OrbitBubbleStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitBubbleStyle.swift; sourceTree = "<group>"; };
+		4F24C4ED300F7976B4CD7416 /* DomeGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomeGeometry.swift; sourceTree = "<group>"; };
+		56966AC7FBD04196CC3E2D0C /* WindowDome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowDome.swift; sourceTree = "<group>"; };
 		5FB239FF3AC4BB9EF79F8028 /* AppGroupsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppGroupsTests.swift; sourceTree = "<group>"; };
 		6BEDCC43DA0B2E5C7960959C /* TileLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TileLayout.swift; sourceTree = "<group>"; };
 		6C3EA78F63C24EB16C60B378 /* Reaper.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Reaper.entitlements; sourceTree = "<group>"; };
 		6E4EB58C0C7CA3E2EBC53FF4 /* GlassBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassBackground.swift; sourceTree = "<group>"; };
+		70F11B0A4A6ED710829B8E33 /* GroupMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupMenu.swift; sourceTree = "<group>"; };
 		71A0A956988368A8DC8DDAF3 /* ProcessInfoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessInfoTests.swift; sourceTree = "<group>"; };
 		72A6EBF6C5EBEE11064AC31B /* KillButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KillButton.swift; sourceTree = "<group>"; };
 		753E942FEEC266E892DB4DA6 /* Formatters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Formatters.swift; sourceTree = "<group>"; };
 		779A6D575110975AD3FFBC2F /* Reaper.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Reaper.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		847C04616E038E3B5E3C1E6F /* HeatmapPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeatmapPanelView.swift; sourceTree = "<group>"; };
 		871515AED850B06EBA1F5CC4 /* ReaperTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ReaperTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		8837B95C5FBB72402A581918 /* WindowStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowStyle.swift; sourceTree = "<group>"; };
 		8D82BD2638571BB0DC4025FD /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		8FA95D8B90F5F956483A35F7 /* LaunchAtLoginManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchAtLoginManager.swift; sourceTree = "<group>"; };
 		94655A4708E1B989846D5851 /* ThreatLevel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThreatLevel.swift; sourceTree = "<group>"; };
 		99089E09A4A3D8EBE4289570 /* HeatmapGridView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeatmapGridView.swift; sourceTree = "<group>"; };
+		9C4FE065CE45C2C5DDF0E346 /* OrbitEffects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitEffects.swift; sourceTree = "<group>"; };
+		A6132E8BC81EBDF119D14E33 /* BurnTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BurnTracker.swift; sourceTree = "<group>"; };
 		AF5873840E8DF49DABD5AF2B /* MenuBarStyleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarStyleTests.swift; sourceTree = "<group>"; };
 		B695AC99AF8F9A4052083D1C /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		B7C9C1E516BE5583B41E9F37 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B984ADDBD7451A79B448B800 /* ProcessInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessInfo.swift; sourceTree = "<group>"; };
+		BBCFC2FDB3BE3D6FF1153A59 /* LabHooks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabHooks.swift; sourceTree = "<group>"; };
 		BF7DA796F7F64C6204532D9A /* MenuBarLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarLabel.swift; sourceTree = "<group>"; };
 		C31E9CDCACE252068BE93A33 /* MenuBarRendererTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarRendererTests.swift; sourceTree = "<group>"; };
+		C32B6B03B9B499778576ED07 /* OrbitEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitEngine.swift; sourceTree = "<group>"; };
+		C937C87A124BEB8A9E16356A /* WindowSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowSettings.swift; sourceTree = "<group>"; };
 		CA1FE9D0843B54EC16D19A87 /* UsageBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageBar.swift; sourceTree = "<group>"; };
 		CDAA9F3E2F6C38A1222FF24F /* HeatLevel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeatLevel.swift; sourceTree = "<group>"; };
+		CDD683AC92543C6D0BD3943F /* WindowOpen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowOpen.swift; sourceTree = "<group>"; };
 		D113CB18C4D129B687EDE091 /* SortOrder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SortOrder.swift; sourceTree = "<group>"; };
+		D63B74BE9D690AF35EE201B2 /* OrbitBubblePainter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitBubblePainter.swift; sourceTree = "<group>"; };
 		DB9687DD60EA6C72B8561235 /* HotkeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyManager.swift; sourceTree = "<group>"; };
+		DCFDA2E2C3693EA7EB19B27F /* IconColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IconColor.swift; sourceTree = "<group>"; };
 		DE9A1C3788BB71740BC36C0C /* ProcessGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessGroup.swift; sourceTree = "<group>"; };
 		E0945F483AEEDBCF050F3D68 /* SortOrderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SortOrderTests.swift; sourceTree = "<group>"; };
 		E8E6F2CFDB4628F6B755CDB9 /* ProcessMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessMonitor.swift; sourceTree = "<group>"; };
+		EA6EB18DE042ADD512F9703E /* BurnTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BurnTrackerTests.swift; sourceTree = "<group>"; };
 		ED331489BDC99707A65930BE /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		ED6C3F9289BB5FBF6964840A /* WindowBrief.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowBrief.swift; sourceTree = "<group>"; };
 		F04155E41B89E9D5B30CA78A /* ProcessGroupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessGroupTests.swift; sourceTree = "<group>"; };
 		F074C9E28E8931C16696B3C4 /* MenuBarStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarStyle.swift; sourceTree = "<group>"; };
 		F32CAE203CE1F840C1F9122B /* ProcessKiller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessKiller.swift; sourceTree = "<group>"; };
@@ -128,13 +170,17 @@
 		1B016BF4DAF9E6BCDDFB9B59 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				4F24C4ED300F7976B4CD7416 /* DomeGeometry.swift */,
 				CDAA9F3E2F6C38A1222FF24F /* HeatLevel.swift */,
 				F074C9E28E8931C16696B3C4 /* MenuBarStyle.swift */,
+				4242FE59C51030AF280DD942 /* OrbitBubbleStyle.swift */,
+				1C3918BA69B37216D7B623C9 /* PanelDesign.swift */,
 				DE9A1C3788BB71740BC36C0C /* ProcessGroup.swift */,
 				B984ADDBD7451A79B448B800 /* ProcessInfo.swift */,
 				D113CB18C4D129B687EDE091 /* SortOrder.swift */,
 				94655A4708E1B989846D5851 /* ThreatLevel.swift */,
 				6BEDCC43DA0B2E5C7960959C /* TileLayout.swift */,
+				8837B95C5FBB72402A581918 /* WindowStyle.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -143,6 +189,7 @@
 			isa = PBXGroup;
 			children = (
 				5FB239FF3AC4BB9EF79F8028 /* AppGroupsTests.swift */,
+				EA6EB18DE042ADD512F9703E /* BurnTrackerTests.swift */,
 				072E935C9171325788E13173 /* FormattersTests.swift */,
 				26E4C3BB75664EA926E967EE /* LaunchAtLoginTests.swift */,
 				C31E9CDCACE252068BE93A33 /* MenuBarRendererTests.swift */,
@@ -190,6 +237,7 @@
 			isa = PBXGroup;
 			children = (
 				6E4EB58C0C7CA3E2EBC53FF4 /* GlassBackground.swift */,
+				70F11B0A4A6ED710829B8E33 /* GroupMenu.swift */,
 				72A6EBF6C5EBEE11064AC31B /* KillButton.swift */,
 				CA1FE9D0843B54EC16D19A87 /* UsageBar.swift */,
 			);
@@ -220,13 +268,24 @@
 				8D82BD2638571BB0DC4025FD /* ContentView.swift */,
 				132771EC7A1B088A383C73B0 /* HeaderView.swift */,
 				99089E09A4A3D8EBE4289570 /* HeatmapGridView.swift */,
+				847C04616E038E3B5E3C1E6F /* HeatmapPanelView.swift */,
 				2FBD260E56469155952AECA5 /* HeatmapTileView.swift */,
 				BF7DA796F7F64C6204532D9A /* MenuBarLabel.swift */,
+				D63B74BE9D690AF35EE201B2 /* OrbitBubblePainter.swift */,
+				9C4FE065CE45C2C5DDF0E346 /* OrbitEffects.swift */,
+				01B9F482829AE0C6149DA0DA /* OrbitPanelView.swift */,
 				3D6AF2FCD45AFC0239D726AB /* ProcessGroupView.swift */,
 				41139568030E7AE7502FE8AC /* ProcessRowView.swift */,
+				0CE91818DF3797C789F1054F /* PulsePanelView.swift */,
 				B695AC99AF8F9A4052083D1C /* SettingsView.swift */,
 				29A0866889D8204BB6F14127 /* ThermalOverviewBar.swift */,
 				3316B3EFC8D50EA4C27A2382 /* ThreatGroupView.swift */,
+				ED6C3F9289BB5FBF6964840A /* WindowBrief.swift */,
+				0E0CCB9F6077E87517829FC6 /* WindowChrome.swift */,
+				12C530789F4CC86ABD5D4865 /* WindowDials.swift */,
+				56966AC7FBD04196CC3E2D0C /* WindowDome.swift */,
+				CDD683AC92543C6D0BD3943F /* WindowOpen.swift */,
+				C937C87A124BEB8A9E16356A /* WindowSettings.swift */,
 				5D1EF89AC4244AE096ED6B00 /* Components */,
 			);
 			path = Views;
@@ -244,7 +303,11 @@
 		FFE3F32D9818F671BE22B466 /* Helpers */ = {
 			isa = PBXGroup;
 			children = (
+				A6132E8BC81EBDF119D14E33 /* BurnTracker.swift */,
 				753E942FEEC266E892DB4DA6 /* Formatters.swift */,
+				DCFDA2E2C3693EA7EB19B27F /* IconColor.swift */,
+				BBCFC2FDB3BE3D6FF1153A59 /* LabHooks.swift */,
+				C32B6B03B9B499778576ED07 /* OrbitEngine.swift */,
 			);
 			path = Helpers;
 			sourceTree = "<group>";
@@ -323,8 +386,8 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				E50F2941973D1D73E978DACF /* Reaper */,
 				64265E9FC867803FFC1D9DF1 /* ReaperTests */,
+				E50F2941973D1D73E978DACF /* Reaper */,
 			);
 		};
 /* End PBXProject section */
@@ -346,6 +409,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D0F812EA4BFFD741DC247877 /* AppGroupsTests.swift in Sources */,
+				F105EEED27EE1C534C33D0CF /* BurnTrackerTests.swift in Sources */,
 				70FCD9C490782C83B2A6A505 /* FormattersTests.swift in Sources */,
 				37B836B621A32AB880D52AC5 /* LaunchAtLoginTests.swift in Sources */,
 				30F737B4A95260C38F23D6ED /* MenuBarRendererTests.swift in Sources */,
@@ -363,18 +427,30 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AD1CE92CE995823588D19C53 /* BurnTracker.swift in Sources */,
 				70484DB2468B8E7E6DE097A2 /* ContentView.swift in Sources */,
+				554529AAA4C5EDCD20DF051D /* DomeGeometry.swift in Sources */,
 				8175508D38BD563E08981E9A /* Formatters.swift in Sources */,
 				46DF9C2446AA1505ED4E9560 /* GlassBackground.swift in Sources */,
+				1387C61AD21F429C701EEEB0 /* GroupMenu.swift in Sources */,
 				64B4191B733FE1823ECD0091 /* HeaderView.swift in Sources */,
 				53F4DAD62EC1451ABC81FF18 /* HeatLevel.swift in Sources */,
 				52CC6BB331CF8A142161A4A1 /* HeatmapGridView.swift in Sources */,
+				138139B57E9A04E8EB13A63A /* HeatmapPanelView.swift in Sources */,
 				6F30B27E751AF8D57702719A /* HeatmapTileView.swift in Sources */,
 				B1AEDC48F83CEC12DCC3D629 /* HotkeyManager.swift in Sources */,
+				64F8208833A1B78656012B6C /* IconColor.swift in Sources */,
 				EAF7BC6E43800BF935A1A1DD /* KillButton.swift in Sources */,
+				963298118518713EC522D1CA /* LabHooks.swift in Sources */,
 				90DD5E24E81670AA3AD6D866 /* LaunchAtLoginManager.swift in Sources */,
 				3C7E4908A6EC7FF1D3FE68E7 /* MenuBarLabel.swift in Sources */,
 				C3975BB31A63A4CCC5D5FCBC /* MenuBarStyle.swift in Sources */,
+				1544EA0E2986D640DE46FB13 /* OrbitBubblePainter.swift in Sources */,
+				272D45908FDB6414331157A2 /* OrbitBubbleStyle.swift in Sources */,
+				7FE1CDDC1210F6EFF6C1A753 /* OrbitEffects.swift in Sources */,
+				19D93A4B48A0229C9E1C71D1 /* OrbitEngine.swift in Sources */,
+				E12DA84CE7A20F095439293C /* OrbitPanelView.swift in Sources */,
+				A6A57FD3FCFB2DDAC80B5AF4 /* PanelDesign.swift in Sources */,
 				F44F8CADD0D0C9421D75180A /* ProcessGroup.swift in Sources */,
 				819E8492250FF70417F24C56 /* ProcessGroupView.swift in Sources */,
 				95444BE7BB4D4F6D51628A55 /* ProcessInfo.swift in Sources */,
@@ -382,6 +458,7 @@
 				F7BD0051160622A500BEEF46 /* ProcessListViewModel.swift in Sources */,
 				F287425CAFF242B6252E3EBE /* ProcessMonitor.swift in Sources */,
 				5B7C91FF1FBC1D2FBA597ECE /* ProcessRowView.swift in Sources */,
+				BE89E21B63EE86BBF213A0AA /* PulsePanelView.swift in Sources */,
 				0183549DFC7B5C56B5E0B75F /* ReaperApp.swift in Sources */,
 				246960DAD8654DD63B2545AF /* SettingsView.swift in Sources */,
 				325F61C9C0F16F7725DE8B60 /* SettingsViewModel.swift in Sources */,
@@ -393,6 +470,13 @@
 				7F6D552BCACE67501099EC17 /* TileLayout.swift in Sources */,
 				9883DE79CB938DF90524552E /* UpdaterService.swift in Sources */,
 				616CD58930A16F94235DBEF0 /* UsageBar.swift in Sources */,
+				6DB6DE6353D2887939C8E941 /* WindowBrief.swift in Sources */,
+				15531DD59D40B965C9B5266E /* WindowChrome.swift in Sources */,
+				C440FC40FFF4A9484085E708 /* WindowDials.swift in Sources */,
+				F478C6C43A737B9D56D626B4 /* WindowDome.swift in Sources */,
+				B1B0A074FD630717D9BA9FA4 /* WindowOpen.swift in Sources */,
+				C22D9F2AA9A4732BE51D431A /* WindowSettings.swift in Sources */,
+				DF67BE1678B3131C1F62CFF9 /* WindowStyle.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

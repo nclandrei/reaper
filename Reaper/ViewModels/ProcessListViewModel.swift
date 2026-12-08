@@ -3,7 +3,13 @@ import Combine
 
 @MainActor
 final class ProcessListViewModel: ObservableObject {
-    @Published var groups: [ProcessGroup] = []
+    /// What the last sample found. Everything a sample changes is set together, with this
+    /// last, and the views are told once. While the panel is closed they are not told at
+    /// all: nobody is looking, and working the hidden views out again at every sample was
+    /// most of what a closed Reaper cost. They catch up when the panel opens.
+    var groups: [ProcessGroup] = [] {
+        willSet { if !isPanelHidden { objectWillChange.send() } }
+    }
 
     /// Top groups for heatmap display, capped to avoid clutter
     var appGroups: [ProcessGroup] {
@@ -11,16 +17,33 @@ final class ProcessListViewModel: ObservableObject {
     }
     @Published var searchText = ""
     @Published var sortOrder: SortOrder = .threat
-    @Published var systemStats = SystemStats()
+    var systemStats = SystemStats()
     @Published var expandedGroups: Set<pid_t> = []
-    @Published var cpuHistory: [Double] = []
-    @Published var memoryHistory: [Double] = []
+    var cpuHistory: [Double] = []
+    var memoryHistory: [Double] = []
+    /// Recent CPU samples per group, oldest first, one per refresh tick.
+    private(set) var groupHistory: [pid_t: [Double]] = [:]
+    private(set) var lastSample = Date()
+    /// True while the panel is closed, so its views can stop animating.
+    @Published var isPanelHidden = false
+    /// How many samples `groupHistory` has taken since launch.
+    private(set) var sampleCount = 0
+    /// The CPU each group has spent while unattended, by group, as of `lastSample`.
+    private(set) var burns: [pid_t: Burn] = [:]
+    private var burnTracker = BurnTracker()
+    let groupHistorySize = 31
 
     private let historySize = 20
     private let monitor = ProcessMonitor()
     private var timer: Timer?
     private let ownPID = getpid()
+    /// When each background process that is listed on its own last used enough to be listed.
+    private var lastNotable: [pid_t: Date] = [:]
+    /// How long a background process stays listed after that.
+    private static let lingering: TimeInterval = 30
     private var cancellables = Set<AnyCancellable>()
+    private let sampling = DispatchQueue(label: "com.reaper.sampling", qos: .userInitiated)
+    private var isSampling = false
 
     @AppStorage("refreshInterval") var refreshInterval: Double = 2.0 {
         didSet { startTimer() }
@@ -50,9 +73,24 @@ final class ProcessListViewModel: ObservableObject {
         refresh()
     }
 
+    /// Takes a sample and shows it. Reading every process takes tens of milliseconds, a few
+    /// frames of an animation, so that is done off the main thread, one sample at a time.
     func refresh() {
-        let processes = monitor.refresh()
-        systemStats = SystemStats.current()
+        guard !isSampling else { return }
+        isSampling = true
+        let monitor = monitor
+        sampling.async {
+            let processes = monitor.refresh()
+            let stats = SystemStats.current()
+            Task { @MainActor [weak self] in
+                self?.isSampling = false
+                self?.show(processes, stats: stats, at: Date())
+            }
+        }
+    }
+
+    private func show(_ processes: [ProcessInfo], stats: SystemStats, at now: Date) {
+        systemStats = stats
 
         cpuHistory.append(systemStats.totalCPU)
         if cpuHistory.count > historySize { cpuHistory.removeFirst() }
@@ -61,13 +99,34 @@ final class ProcessListViewModel: ObservableObject {
         memoryHistory.append(memPct)
         if memoryHistory.count > historySize { memoryHistory.removeFirst() }
 
-        var grouped = buildGroups(from: processes)
+        var grouped = buildGroups(from: processes, at: now)
+        recordHistory(for: grouped, at: now)
         grouped = applySearch(to: grouped)
         grouped = applySorting(to: grouped)
 
         withAnimation(.easeOut(duration: 0.15)) {
             groups = grouped
         }
+    }
+
+    private func recordHistory(for groups: [ProcessGroup], at now: Date) {
+        // Search and post-kill refreshes land between ticks; sample only on the tick.
+        guard groupHistory.isEmpty || now.timeIntervalSince(lastSample) >= refreshInterval * 0.9 else { return }
+        var history: [pid_t: [Double]] = [:]
+        for group in groups {
+            history[group.id] = Array(((groupHistory[group.id] ?? []) + [group.totalCPU]).suffix(groupHistorySize))
+        }
+        groupHistory = history
+        sampleCount += 1
+        lastSample = now
+
+        // With Reaper's own panel in front, the app that was in front before it still is.
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        burnTracker.record(
+            Dictionary(groups.map { ($0.id, $0.totalCPU) }, uniquingKeysWith: { first, _ in first }),
+            frontmost: front == ownPID ? nil : front, at: now
+        )
+        burns = burnTracker.burns
     }
 
     func toggleExpanded(_ groupID: pid_t) {
@@ -96,6 +155,10 @@ final class ProcessListViewModel: ObservableObject {
 
     func killGroup(_ group: ProcessGroup) {
         _ = ProcessKiller.killGroup(group)
+        // Drop it from the list now; the refresh brings it back if the kill failed.
+        withAnimation(.easeOut(duration: 0.2)) {
+            groups.removeAll { $0.id == group.id }
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             self?.refresh()
         }
@@ -103,7 +166,7 @@ final class ProcessListViewModel: ObservableObject {
 
     // MARK: - Grouping
 
-    private func buildGroups(from processes: [ProcessInfo]) -> [ProcessGroup] {
+    private func buildGroups(from processes: [ProcessInfo], at now: Date) -> [ProcessGroup] {
         let filtered = processes.filter { $0.pid != ownPID }
         let processByPID = Dictionary(filtered.map { ($0.pid, $0) }, uniquingKeysWith: { a, _ in a })
 
@@ -145,22 +208,28 @@ final class ProcessListViewModel: ObservableObject {
             ))
         }
 
-        // Background processes — show individually if they use notable resources
+        // Background processes — show individually if they use notable resources. One that
+        // has been listed stays for a while after it goes quiet, so a process that hovers
+        // around the limits does not come and go with every refresh.
         let unassigned = nonApps.filter { !assigned.contains($0.pid) }
         let cpuThreshold = 1.0
         let memThreshold: UInt64 = 100 * 1_048_576
+        var notable: [pid_t: Date] = [:]
 
         for process in unassigned {
-            if process.cpu >= cpuThreshold || process.memory >= memThreshold {
-                groups.append(ProcessGroup(
-                    id: process.pid,
-                    name: Self.friendlyName(for: process),
-                    icon: process.icon,
-                    children: [process],
-                    isApp: false
-                ))
-            }
+            let isNotable = process.cpu >= cpuThreshold || process.memory >= memThreshold
+            guard let seen = isNotable ? now : lastNotable[process.pid],
+                  now.timeIntervalSince(seen) <= Self.lingering else { continue }
+            notable[process.pid] = seen
+            groups.append(ProcessGroup(
+                id: process.pid,
+                name: Self.friendlyName(for: process),
+                icon: process.icon,
+                children: [process],
+                isApp: false
+            ))
         }
+        lastNotable = notable
 
         return groups
     }

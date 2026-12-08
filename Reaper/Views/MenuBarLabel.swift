@@ -4,7 +4,8 @@ import AppKit
 // MARK: - Renderer
 
 enum MenuBarRenderer {
-    private static let scale: CGFloat = 2
+    /// Pixels to a point. A preview build raises it to draw the icons large.
+    static var scale: CGFloat = 2
 
     private static func makeContext(w: CGFloat, h: CGFloat) -> (CGContext, CGFloat, CGFloat)? {
         let cs = CGColorSpaceCreateDeviceRGB()
@@ -100,6 +101,106 @@ enum MenuBarRenderer {
         let img = NSImage(cgImage: cg, size: NSSize(width: w, height: h))
         img.isTemplate = false
         return img
+    }
+
+    /// A body like the ones in the Orbit field. With little going on it rests on a flat
+    /// base, as an outline. With the Mac at work it is round, lit in the middle, and its
+    /// ring is total CPU. With an app burning unattended it fills amber, `severity` 1, or
+    /// red, 2, and that is the one time it has a color.
+    static func lamp(fill: Double, severity: Int) -> NSImage {
+        let size: CGFloat = 18
+        guard let (ctx, w, h) = makeContext(w: size, h: size) else { return NSImage() }
+        let center = CGPoint(x: size / 2, y: size / 2)
+        if severity <= 0, fill < 0.15 {
+            // The context counts up from the bottom, and the outline down from the top.
+            let outline = OrbitBubblePainter.settled(1), r: CGFloat = 7
+            let points = outline.points.map { CGPoint(x: center.x + $0.x * r, y: center.y - $0.y * r) }
+            ctx.setStrokeColor(CGColor(gray: 1, alpha: 0.9))
+            ctx.setLineWidth(1.5)
+            ctx.setLineJoin(.round)
+            ctx.addLines(between: points)
+            ctx.closePath()
+            ctx.strokePath()
+            ctx.setFillColor(CGColor(gray: 1, alpha: 0.45))
+            ctx.addEllipse(in: CGRect(x: center.x - 2, y: center.y - 2, width: 4, height: 4))
+            ctx.fillPath()
+            return finish(ctx, w: w, h: h)
+        }
+        let isBurning = severity > 0, track: CGFloat = isBurning ? 6 : 7, width: CGFloat = 2
+        if isBurning {
+            ctx.setFillColor(severity > 1
+                ? CGColor(red: 0.90, green: 0.22, blue: 0.27, alpha: 1)
+                : CGColor(red: 0.82, green: 0.62, blue: 0.0, alpha: 1))
+            ctx.addEllipse(in: CGRect(x: 0, y: 0, width: size, height: size))
+            ctx.fillPath()
+        }
+        ctx.setStrokeColor(isBurning ? CGColor(gray: 0, alpha: 0.25) : CGColor(gray: 1, alpha: dim))
+        ctx.setLineWidth(width)
+        ctx.addArc(center: center, radius: track, startAngle: 0, endAngle: .pi * 2, clockwise: false)
+        ctx.strokePath()
+        if fill > 0.01 {
+            ctx.setStrokeColor(CGColor(gray: 1, alpha: bright))
+            ctx.setLineCap(.round)
+            let start = CGFloat.pi / 2
+            ctx.addArc(center: center, radius: track, startAngle: start, endAngle: start - CGFloat(min(1, fill)) * .pi * 2, clockwise: true)
+            ctx.strokePath()
+        }
+        ctx.setFillColor(CGColor(gray: 1, alpha: bright))
+        ctx.addEllipse(in: CGRect(x: center.x - 2.5, y: center.y - 2.5, width: 5, height: 5))
+        ctx.fillPath()
+        guard isBurning else { return finish(ctx, w: w, h: h) }
+        guard let cg = ctx.makeImage() else { return NSImage() }
+        let image = NSImage(cgImage: cg, size: NSSize(width: w, height: h))
+        image.isTemplate = false
+        return image
+    }
+
+    /// The Dome window, small. Its outline is the ring of total CPU, as the window's rim is.
+    /// With an app burning unattended it fills amber, `severity` 1, or red, 2, and that is
+    /// the one time it has a color.
+    static func dome(fill: Double, severity: Int) -> NSImage {
+        let size: CGFloat = 18
+        guard let (ctx, w, h) = makeContext(w: size, h: size) else { return NSImage() }
+        // The context counts up from the bottom, and the outline down from the top.
+        let shape = DomeGeometry(center: CGPoint(x: 9, y: 8.6), halfWidth: 6.7, rise: 6.1, fall: 6.4)
+        let isBurning = severity > 0
+        let outline = shape.points(inset: isBurning ? 2.4 : 0).map { CGPoint(x: $0.x, y: size - $0.y) }
+        if isBurning {
+            ctx.setFillColor(severity > 1
+                ? CGColor(red: 0.90, green: 0.22, blue: 0.27, alpha: 1)
+                : CGColor(red: 0.82, green: 0.62, blue: 0.0, alpha: 1))
+            ctx.addLines(between: shape.points(inset: -1.3).map { CGPoint(x: $0.x, y: size - $0.y) })
+            ctx.closePath()
+            ctx.fillPath()
+        }
+        ctx.setLineJoin(.round)
+        ctx.setLineWidth(isBurning ? 1.5 : 1.6)
+        ctx.setStrokeColor(isBurning ? CGColor(gray: 0, alpha: 0.25) : CGColor(gray: 1, alpha: 0.32))
+        ctx.addLines(between: outline)
+        ctx.closePath()
+        ctx.strokePath()
+        // The ring starts at the top and runs clockwise, by how far around the outline it has come.
+        var lengths: [CGFloat] = [0]
+        for index in 1...outline.count {
+            let a = outline[index - 1], b = outline[index % outline.count]
+            lengths.append(lengths[index - 1] + hypot(b.x - a.x, b.y - a.y))
+        }
+        let reach = CGFloat(min(1, max(0, fill))) * (lengths.last ?? 0)
+        let lit = (0...outline.count).filter { lengths[$0] <= reach }.map { outline[$0 % outline.count] }
+        if lit.count > 1 {
+            ctx.setStrokeColor(CGColor(gray: 1, alpha: bright))
+            ctx.setLineCap(.round)
+            ctx.addLines(between: lit)
+            ctx.strokePath()
+        }
+        ctx.setFillColor(CGColor(gray: 1, alpha: isBurning || fill >= 0.15 ? bright : 0.5))
+        ctx.addEllipse(in: CGRect(x: 9 - 1.9, y: size - shape.center.y - 2.4, width: 3.8, height: 3.8))
+        ctx.fillPath()
+        guard isBurning else { return finish(ctx, w: w, h: h) }
+        guard let cg = ctx.makeImage() else { return NSImage() }
+        let image = NSImage(cgImage: cg, size: NSSize(width: w, height: h))
+        image.isTemplate = false
+        return image
     }
 
     // A: Pill Bar

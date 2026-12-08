@@ -5,6 +5,8 @@ struct SystemStats {
     var totalCPU: Double = 0
     var usedMemory: UInt64 = 0
     var totalMemory: UInt64 = 0
+    /// Whether macOS reports memory pressure: the Mac is short of memory, however much is in use.
+    var isMemoryShort = false
 
     private static var previousTicks: (user: UInt32, system: UInt32, idle: UInt32, nice: UInt32)?
 
@@ -31,6 +33,13 @@ struct SystemStats {
         if vmResult == KERN_SUCCESS {
             let pageSize = UInt64(vm_page_size)
             stats.usedMemory = (UInt64(vmInfo.active_count) + UInt64(vmInfo.wire_count)) * pageSize
+        }
+
+        // Memory pressure as the kernel reports it: 1 normal, 2 warning, 4 critical
+        var pressure: Int32 = 0
+        var pressureLen = MemoryLayout<Int32>.size
+        if sysctlbyname("kern.memorystatus_vm_pressure_level", &pressure, &pressureLen, nil, 0) == 0 {
+            stats.isMemoryShort = pressure >= 2
         }
 
         // CPU load ticks

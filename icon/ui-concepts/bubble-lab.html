@@ -1,0 +1,1253 @@
+<!doctype html><meta charset="utf-8"><title>Reaper bubble lab</title>
+<!--stub-->
+<style>
+:root{--background:#fff;--foreground:#18181b;--muted-foreground:#71717a;--border:rgb(0 0 0/.12);--muted:rgb(0 0 0/.07);--card:rgb(0 0 0/.03);--link:#2563eb;--radius:8px;--font-sans:-apple-system,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root{--background:#111113;--foreground:#ededef;--muted-foreground:#a1a1aa;--border:rgb(255 255 255/.14);--muted:rgb(255 255 255/.09);--card:rgb(255 255 255/.03)}}
+body{margin:0;padding:24px;background:var(--background);color:var(--foreground);font:13px/20px var(--font-sans)}
+p{margin:0}.ui-header{margin-bottom:16px}.ui-title{font-weight:500}.ui-sub,.ui-muted,.ui-label{color:var(--muted-foreground);font-size:12px}
+.ui-stack{display:grid;gap:var(--gap,12px)}.ui-row{display:flex;align-items:center;gap:8px}
+.ui-seg{display:inline-flex;width:max-content;padding:2px;border-radius:8px;background:var(--muted)}
+.ui-seg button{all:unset;padding:3px 12px;border-radius:6px;font-size:12px;cursor:pointer;color:var(--muted-foreground)}
+.ui-seg button[aria-selected=true]{background:var(--background);color:var(--foreground);box-shadow:0 0 0 1px var(--border)}
+.ui-seg button:focus-visible,.ui-btn:focus-visible{outline:2px solid var(--link);outline-offset:1px}
+.ui-btn{all:unset;display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:6px;font-size:12px;cursor:pointer;box-shadow:0 0 0 1px var(--border)}
+.ui-btn.primary{background:var(--foreground);color:var(--background)}
+.ui-kbd{font-size:11px;padding:0 6px;border-radius:4px;box-shadow:0 0 0 1px var(--border);white-space:nowrap}
+</style>
+<script>
+/* Local stand-in for Amp's view kit: only the segmented control behavior the playground uses. */
+addEventListener('click',e=>{const b=e.target.closest('.ui-seg button');if(!b)return;const seg=b.parentNode;
+for(const x of seg.children)x.setAttribute('aria-selected',x===b);seg.dispatchEvent(new CustomEvent('change',{detail:{value:b.dataset.value}}))})
+</script>
+<!--/stub-->
+<div class="ui-header">
+	<p class="ui-title" id="h-title">Critters: round eyes with brows, and helpers as babies you can reap on their own</p>
+	<p class="ui-sub" style="max-width: 78ch; text-wrap: pretty">
+		Six kinds of eyes, five things to put around them, and three combinations with another bubble.
+		Idle apps sleep with their eyes closed in every one. Everything is flat and matte, and nothing
+		moves on its own except a blink. Pick a critter or mix your own, point at a few, then hold one
+		or press Play. Processes are simulated, and a reaped one comes back after three seconds.
+	</p>
+</div>
+<div class="pg">
+	<div class="ui-stack left" style="--gap: 10px">
+	<div class="panel" id="panel">
+		<div class="top">
+			<div class="stat"><b class="mono" id="s-cpu"></b><span>CPU</span></div>
+			<div class="stat"><b class="mono" id="s-mem"></b><span>Memory</span></div>
+			<label class="search"><span aria-hidden="true">&#x2315;</span><input id="q" placeholder="Find a process" autocomplete="off" spellcheck="false" /></label>
+		</div>
+		<canvas id="field" aria-label="Simulated processes as bubbles. Use Play to see a reap."></canvas>
+		<div class="detail" id="detail"></div>
+		<div class="foot">
+			<span class="gear" aria-hidden="true">&#x2699;</span>
+			<span class="pick" id="f-style"></span>
+			<span class="count" id="count"></span>
+			<span class="quit">Quit Reaper</span>
+		</div>
+	</div>
+	<div class="ui-stack" style="--gap: 4px">
+		<p class="ui-label">How this one reacts, from asleep to reaped</p>
+		<canvas id="sheet" aria-hidden="true"></canvas>
+	</div>
+	</div>
+	<div class="ui-stack side" style="--gap: 14px">
+		<div class="ui-stack" id="gallery" style="--gap: 10px"></div>
+		<div class="ui-stack" style="--gap: 6px">
+			<p class="ui-label">Mix your own</p>
+			<div class="ui-seg" id="eyes" aria-label="Eyes">
+				<button data-value="round">Round</button>
+				<button data-value="lids">Lids</button>
+				<button data-value="dots">Dots</button>
+				<button data-value="cat">Cat</button>
+				<button data-value="cyclops">One</button>
+				<button data-value="visor">Visor</button>
+			</div>
+			<div class="chips" id="parts"></div>
+		</div>
+		<div class="ui-row" style="flex-wrap: wrap">
+			<div class="ui-seg" id="load" aria-label="Load">
+				<button data-value="calm">Calm</button>
+				<button data-value="busy">Busy</button>
+				<button data-value="runaway" aria-selected="true">Runaway</button>
+			</div>
+			<button class="ui-btn primary" id="play">Play</button>
+			<button class="ui-btn" id="reset">Reset</button>
+		</div>
+		<div class="ui-stack" style="--gap: 4px">
+			<p class="ui-title" id="n-name"></p>
+			<p id="n-what" style="text-wrap: pretty"></p>
+			<p class="ui-muted" id="n-cost" style="text-wrap: pretty"></p>
+		</div>
+		<div class="ui-stack" style="--gap: 4px">
+			<p class="ui-label">Try</p>
+			<div id="n-try" class="ui-stack" style="--gap: 4px"></div>
+		</div>
+		<p class="ui-muted" id="n-moves" style="text-wrap: pretty"></p>
+	</div>
+</div>
+<style>
+	.pg { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+	.left { flex: 0 1 420px; min-width: 0; width: 420px; max-width: 100%; }
+	#sheet { width: 100%; height: 160px; display: block; border-radius: var(--radius); background: #1c1c1f; color: rgb(255 255 255 / 0.55); }
+	.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+	.chip { all: unset; padding: 2px 9px; border-radius: 6px; font-size: 12px; cursor: pointer; color: var(--muted-foreground); box-shadow: 0 0 0 1px var(--border); }
+	.chip[aria-pressed='true'] { color: var(--background); background: var(--foreground); box-shadow: none; }
+	.chip:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+	.grp .pick { color: var(--foreground); }
+	.side { flex: 1 1 300px; min-width: 0; max-width: 560px; }
+	.side .try { display: flex; gap: 8px; align-items: baseline; }
+	.side .try .ui-kbd { flex: none; }
+	.grp { display: grid; gap: 6px; }
+	.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+	.tile {
+		all: unset; box-sizing: border-box; display: grid; gap: 2px; padding: 4px 4px 6px; border-radius: var(--radius);
+		cursor: pointer; text-align: center; font-size: 12px; color: var(--muted-foreground); min-width: 0;
+	}
+	.tile canvas { width: 100%; height: 58px; border-radius: 6px; background: #1c1c1f; display: block; }
+	.tile[aria-pressed='true'] { color: var(--foreground); box-shadow: 0 0 0 1px var(--foreground); }
+	.tile:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+	@media (hover: hover) { .tile:hover { color: var(--foreground); background: var(--muted); } }
+	.panel {
+		--fg: #f2f2f4; --dim: rgb(255 255 255 / 0.5); --faint: rgb(255 255 255 / 0.28);
+		--line: rgb(255 255 255 / 0.07); --wash: rgb(255 255 255 / 0.06); --red: #ff1745;
+		min-width: 0; width: 100%; height: 560px;
+		display: flex; flex-direction: column; overflow: hidden; position: relative;
+		border-radius: 14px; background: #1c1c1f; color: var(--fg);
+		box-shadow: 0 0 0 1px var(--border), 0 4px 12px -4px rgb(0 0 0 / 0.16);
+		font: 12px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+		-webkit-user-select: none; user-select: none;
+	}
+	.panel .mono { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }
+	.top { display: flex; align-items: center; gap: 14px; padding: 12px 14px 4px; }
+	.stat { display: grid; line-height: 1.15; }
+	.stat b { font-size: 16px; font-weight: 600; white-space: nowrap; }
+	.stat span { font-size: 10px; color: var(--dim); }
+	.search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; background: var(--wash); color: var(--faint); }
+	.search input { all: unset; flex: 1; min-width: 0; color: var(--fg); font-size: 12px; -webkit-user-select: text; user-select: text; }
+	.search input::placeholder { color: var(--faint); }
+	.search:focus-within { box-shadow: inset 0 0 0 1px var(--faint); }
+	#field { flex: 1; min-height: 0; width: 100%; display: block; touch-action: none; cursor: default; }
+	.detail { height: 50px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-top: 1px solid var(--line); }
+	.detail .ic { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 24%; background: var(--c); color: #fff; font-weight: 700; font-size: 13px; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 1px 3px rgb(0 0 0 / 0.3); }
+	.detail .ic.gone { filter: grayscale(1); }
+	.detail .ic.kid { border-radius: 50%; width: 20px; height: 20px; margin: 0 3px; font-size: 0; }
+	.detail .txt { flex: 1; min-width: 0; display: grid; gap: 1px; }
+	.detail .txt b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.detail .txt span, .detail .hint { font-size: 10px; color: var(--dim); white-space: nowrap; }
+	.foot { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-top: 1px solid var(--line); color: var(--dim); }
+	.foot .pick { font-size: 11px; color: var(--fg); padding: 3px 9px; border-radius: 6px; background: var(--wash); }
+	.foot .count { flex: 1; text-align: center; font-size: 11px; }
+	.foot .quit { font-size: 10px; font-weight: 600; color: var(--red); padding: 4px 10px; border-radius: 6px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 25%, transparent); }
+</style>
+<script>
+{
+/* ---------- Copy ---------- */
+const KIT = { eyes: 'round', brows: false, mouth: false, ears: false, horns: false, tired: false, babies: false, ring: false }
+const kit = (o) => ({ ...KIT, ...o })
+/* id, name, what it is made of, group, what it costs */
+const PRESETS = [
+	['round', 'Round', kit({}), 0, 'The plainest, and the one that reads at every size. Between asleep and frightened it has two looks: awake and wide.'],
+	['lids', 'Lids', kit({ eyes: 'lids' }), 0, 'The eyes alone tell idle from busy from runaway. Heavy lids on a barely busy app can read as bored or smug.'],
+	['dots', 'Dots', kit({ eyes: 'dots' }), 0, 'The calmest field: small marks, and whites appear only on the culprit. Dots are hard to see on the smallest bubbles.'],
+	['cat', 'Cat', kit({ eyes: 'cat' }), 0, 'The most character, and the pupil is a reading. It is the least neutral: every app becomes a cat.'],
+	['cyclops', 'One eye', kit({ eyes: 'cyclops' }), 0, 'One eye is twice the size, so the smallest bubbles still read. A field of single eyes watching you is odd.'],
+	['visor', 'Visor', kit({ eyes: 'visor' }), 0, 'The most restrained, and it suits a tool. It is the least alive: closer to a robot than an animal.'],
+	['brows', 'Brows', kit({ brows: true }), 1, 'Two short lines give it a mood: content, straining, alarmed. On the smallest bubbles they crowd the eyes.'],
+	['face', 'Face', kit({ brows: true, mouth: true }), 1, 'The fullest expression. Three features and an icon are a lot inside a small bubble, so the mouth only shows on bigger ones.'],
+	['ears', 'Ears', kit({ ears: true }), 1, 'Asleep, awake and frightened read from the outline alone. The body is 14% smaller to make room, so size says a little less about memory.'],
+	['horns', 'Horns', kit({ brows: true, horns: true }), 1, 'A runaway looks like the troublemaker it is. Horns only appear on the few hot apps, so most of the field is unchanged.'],
+	['tired', 'Tired', kit({ tired: true }), 1, 'Tells a long grind from a spike without a chart. It is subtle, and needs half a minute of history before it shows.'],
+	['babies', 'With babies', kit({ brows: true, babies: true }), 2, 'Adds the one thing a face cannot do: reap one runaway helper and keep the app. The fan covers neighbours while it is open.'],
+	['ring', 'With a CPU ring', kit({ brows: true, ring: true }), 2, 'Adds the exact figure to the face. It is a second way of saying what the eyes and the color already say.'],
+	['both', 'Both', kit({ brows: true, babies: true, ring: true }), 2, 'Everything at once. The rim then carries a ring and a hot baby, which is busy.'],
+]
+const CGROUPS = [
+	['Eyes', 'Round. Lids if the eyes should carry a reading.'],
+	['The creature around them, on round eyes', 'Brows. They add the most for two lines.'],
+	['Combined with another bubble, on round eyes with brows', 'With babies. A ring repeats what the face says.'],
+]
+const EYE_NOTES = {
+	round: 'Round eyes with pupils that follow your pointer. Asleep, each eye is one downward curve.',
+	lids: 'The eyelid is the reading. A barely busy app has heavy lids, and they lift as CPU climbs until a runaway stares. Asleep, the lid is shut, with lashes.',
+	dots: 'Two ink dots, with no whites until something is wrong: a runaway or a held critter gets wide white eyes. Asleep, two dashes.',
+	cat: 'Almond eyes with slit pupils that widen as the app works and go round when it is frightened. Asleep, two upward curves, like a smile.',
+	cyclops: 'One large eye, which still reads on the smallest bubbles. Asleep, one long curve.',
+	visor: 'Two lights behind a dark visor, cool white turning red as CPU climbs. Asleep, two dim dashes.',
+}
+const PARTS = [
+	['brows', 'Brows', 'Brows come down toward the nose as CPU climbs and shoot up when it is held.'],
+	['mouth', 'Mouth', 'A mouth: a small smile when it is content, flat and then a frown as it works harder, and an \u201co\u201d when it is held.'],
+	['ears', 'Ears', 'Ears lie flat while it sleeps, stand up when it wakes, and pull back when it is held.'],
+	['horns', 'Horns', 'Horns grow in above 30% CPU.'],
+	['tired', 'Tired', 'An app that has been busy for half a minute gets bags under its eyes and heavier lids.'],
+	['babies', 'Babies', 'Helpers are small critters. At rest only one that is running hot shows, on the rim. Point at the parent and they all fan out, and you can hold one to reap it and keep the app.'],
+	['ring', 'CPU ring', 'A thin ring on the rim is the exact CPU: one turn is one core, and past 100% each new lap is drawn over the last, in white and then in color again.'],
+]
+const EARLIER = ['today', 'flat', 'glass', 'outline', 'artwork', 'gauge', 'tank', 'core', 'corona', 'moons', 'flip']
+function critterNote() {
+	const k = S.critter, p = PRESETS.find((x) => x[0] === S.preset)
+	return {
+		name: p ? p[1] : 'Your mix',
+		what: EYE_NOTES[k.eyes] + PARTS.filter(([id]) => k[id]).map(([, , note]) => ' ' + note).join(''),
+		cost: p ? p[4] : 'A mix of your own. Every part you add is one more thing to fit inside a small bubble.',
+		moves: 'Moves: eyes follow your pointer, and awake critters blink every few seconds. A drowsy one blinks slowly, and a runaway does not blink.',
+		tries: [
+			['Point', 'Rest on a sleeping one: it opens one eye.'],
+			k.babies ? ['Hold a baby', 'Point at Chrome, then hold the red baby: only that helper is reaped, and Chrome calms down.'] : ['Calm', 'Switch the load to Calm: nearly everyone is asleep.'],
+			['Hold', 'Its eyes widen, then screw shut as the brackets lock. The ones next to it flinch.'],
+		],
+	}
+}
+const NOTES = {
+	today: {
+		name: 'Today', what: 'A lit disc in the heat color. One color stands for CPU and memory together, so an idle 7 GB app is as red as a runaway.',
+		cost: 'The baseline. It cannot say why a bubble is red, how long it has been, or which helper is to blame.',
+		moves: 'Moves: nothing at rest.',
+		tries: [['Point', 'The bubble lifts 5% and its rim brightens.'], ['Hold', 'Lock On closes in, then Implode.']],
+	},
+	flat: {
+		name: 'Flat', what: 'Today\u2019s colors with the gloss taken off. A matte disc with a thin edge: no sheen, no highlight, nothing that makes it look inflated.',
+		cost: 'The closest to today, and the quietest change. It says nothing new about a process.',
+		moves: 'Moves: nothing at rest.',
+		tries: [['Compare', 'Switch between Today and Flat.'], ['Hold', 'Lock On closes in, then Implode.']],
+	},
+	glass: {
+		name: 'Glass', what: 'Each app is a flat pane in its own icon color, and heat is a ring around it. Your pointer is a lamp held over the field: light falls across the panes near it and their edges brighten on the side that faces it.',
+		cost: 'Apps are easier to find by color, and at rest nothing shines. Heat is quieter, so a warm app stands out less than today.',
+		moves: 'Moves: the light, and only while your pointer moves.',
+		tries: [['Sweep', 'Move across the field and watch the light follow.'], ['Runaway', 'Chrome and Xcode have red rings and a glow.']],
+	},
+	outline: {
+		name: 'Outline', what: 'Urgency is how filled in a bubble is. An idle app is only an outline, and the harder an app works the more solid and colored it gets.',
+		cost: 'The culprit is the only solid thing in the panel. Idle apps are faint by design, so they are harder to pick out.',
+		moves: 'Moves: the edge brightens on the side that faces your pointer.',
+		tries: [['Calm', 'Switch the load to Calm: the field is almost all outlines.'], ['Runaway', 'Chrome and Xcode are the solid ones.']],
+	},
+	artwork: {
+		name: 'Artwork', what: 'The app is the bubble: a bright matte disc in the icon color with a bigger icon. Heat moves to a ring around it that thickens as it rises.',
+		cost: 'The most recognizable field and the most colorful one. Heat has to compete with a dozen brand colors.',
+		moves: 'Moves: nothing at rest.',
+		tries: [['Find', 'Look for Spotify by color, not by label.'], ['Runaway', 'Chrome gets the thick red ring.']],
+	},
+	gauge: {
+		name: 'Gauge', what: 'A ring you can read. The arc is CPU, where a full turn is one core, and it laps itself past 100%. Size is still memory, so the two never share a color.',
+		cost: 'Precise at a glance, and it answers CPU or memory. The body is neutral, so the field is darker and less playful.',
+		moves: 'Moves: the arc, when the reading changes.',
+		tries: [['Runaway', 'Chrome is on its third lap.'], ['Point', 'The exact figure appears under the icon.']],
+	},
+	tank: {
+		name: 'Tank', what: 'Each bubble fills up with CPU: half full is half a core. The surface lies flat when the app is idle and ripples slowly while it works.',
+		cost: 'The level reads from across the room. The ripple is the one thing here that moves on its own, on busy bubbles only.',
+		moves: 'Moves: the level when the reading changes, and a slow ripple above 8% CPU.',
+		tries: [['Busy', 'Compare levels across the field.'], ['Calm', 'Every surface goes flat.']],
+	},
+	core: {
+		name: 'Core', what: 'A dark disc with a light inside. The light grows and whitens with CPU, and at a runaway it fills the disc and spills onto its neighbours.',
+		cost: 'The most atmospheric, and a hot app is impossible to miss. Small differences between idle apps are hard to read.',
+		moves: 'Moves: the core resizes with the reading, and breathes slowly above 30% CPU.',
+		tries: [['Runaway', 'Chrome lights the bubbles around it.'], ['Calm', 'Only embers are left.']],
+	},
+	corona: {
+		name: 'Corona', what: 'The rim is the last minute of CPU, drawn like a clock: the newest sample is at the bright dot, which goes round once a minute. A steady hog has an even rim and a spike has one flare.',
+		cost: 'The only bubble that tells a blip from a runaway. The bars are small on small bubbles.',
+		moves: 'Moves: one new bar every two seconds.',
+		tries: [['Runaway', 'Switch from Busy to Runaway and watch Chrome\u2019s rim grow from the dot.'], ['Compare', 'Xcode works in bursts, and Slack is flat.']],
+	},
+	moons: {
+		name: 'Moons', what: 'Helpers are moons on the rim, colored by their own CPU. Point at a bubble and they fan out, and you can hold one moon to reap that helper and keep the app.',
+		cost: 'The only one that changes what you can do: close one runaway tab, not all of Chrome. The fan covers neighbours while it is open.',
+		moves: 'Moves: the moons fan out under your pointer and fold back when you leave.',
+		tries: [['Point', 'Point at Chrome: one moon is red.'], ['Hold a moon', 'It reaps that renderer, and Chrome cools down.']],
+	},
+	flip: {
+		name: 'Flip', what: 'Point at a bubble and it turns over like a coin. The back has its CPU and memory in large figures, so you never look down at the bar.',
+		cost: 'The numbers are where you are looking. Each bubble you cross turns over, which is busy when you sweep the field.',
+		moves: 'Moves: the bubble under your pointer turns over.',
+		tries: [['Point', 'Rest on a small bubble: it grows enough to read.'], ['Hold', 'Lock On closes on the figures.']],
+	},
+}
+
+/* ---------- Simulated processes ---------- */
+const SEED = [
+	['chrome', 'Google Chrome', '#e8a202', 24, 3.4, ['Renderer: YouTube', 'Renderer: Figma', 'Renderer: Gmail', 'Renderer: Docs', 'GPU Process', 'Network Service', 'Renderer: GitHub', 'Renderer: Linear', 'Storage Service', 'Audio Service', 'Utility', 'Crashpad']],
+	['xcode', 'Xcode', '#1b7df0', 16, 2.6, ['SourceKitService', 'swift-frontend', 'XCBBuildService', 'Simulator']],
+	['docker', 'Docker', '#2396ed', 9, 1.9, ['com.docker.backend', 'qemu-system', 'com.docker.vmnetd', 'docker-proxy', 'dockerd']],
+	['figma', 'Figma', '#f24e1e', 11, 1.4, ['Figma Helper (Renderer)', 'figma_agent', 'Figma Helper (GPU)']],
+	['slack', 'Slack', '#7b2c85', 6, 0.9, ['Slack Helper (Renderer)', 'Slack Helper (GPU)', 'Slack Helper (Plugin)']],
+	['safari', 'Safari', '#0fb5ee', 5, 0.8, ['Web Content', 'Web Content', 'Networking', 'GPU']],
+	['claude', 'Claude', '#d97757', 8, 0.6, ['Claude Helper (Renderer)', 'Claude Helper (GPU)']],
+	['spotify', 'Spotify', '#1db954', 3, 0.42, ['Spotify Helper', 'Spotify Helper (GPU)']],
+	['node', 'node', '#539e43', 4, 0.35, []],
+	['linear', 'Linear', '#5e6ad2', 1.1, 0.33, ['Linear Helper (Renderer)']],
+	['iterm', 'iTerm2', '#4a5160', 2, 0.3, ['zsh', 'tmux']],
+	['whatsapp', 'WhatsApp', '#25d366', 0.8, 0.28, ['WhatsApp Helper']],
+	['mail', 'Mail', '#3c8ef3', 0.6, 0.22, []],
+	['postgres', 'postgres', '#336791', 1.2, 0.18, []],
+	['onepassword', '1Password', '#1a6cf0', 0.2, 0.16, []],
+	['notes', 'Notes', '#f7c948', 0.3, 0.14, []],
+	['finder', 'Finder', '#2a9df4', 0.4, 0.12, []],
+	['zoom', 'zoom.us', '#2d8cff', 0.1, 0.1, []],
+]
+const LOAD = { calm: 0.12, busy: 1, runaway: 1 }
+const N = 30, TICK_MS = 2000
+const $ = (id) => document.getElementById(id)
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
+const fcpu = (v) => (v < 10 ? v.toFixed(1) : v.toFixed(0)) + '%'
+const fmem = (g) => (g >= 1 ? g.toFixed(1) + ' GB' : (g * 1024).toFixed(0) + ' MB')
+const heatOf = (cpu, mem) => (cpu > 30 || mem > 2 ? 4 : cpu > 20 || mem > 1 ? 3 : cpu > 10 || mem > 0.5 ? 2 : cpu > 3 || mem > 0.2 ? 1 : 0)
+const threat = (a) => a.cpu * 2 + a.mem * 10
+const rnd = (seed, i) => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v) }
+const hash = (s) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 9973; return h }
+
+const S = { style: 'critters', preset: 'babies', critter: { ...PRESETS.find((x) => x[0] === 'babies')[2] }, load: 'runaway', apps: [], q: '', sel: null, cured: false, ticks: 0 }
+/* Whether helpers can be pointed at and reaped on their own in the current bubble. */
+const fanned = () => S.style === 'moons' || (S.style === 'critters' && S.critter.babies)
+
+function target(a) {
+	if (S.load === 'runaway' && a.id === 'chrome' && !S.cured && a.kids.some((k) => k.i === 0)) return [212, 9.4]
+	return [a.base * LOAD[S.load], a.baseMem]
+}
+/* Splits an app's reading between its main process and its helpers. In Runaway, one Chrome renderer has nearly all of it. */
+function share(a) {
+	const hot = S.load === 'runaway' && a.id === 'chrome' && !S.cured
+	const w = a.kids.map((k) => (hot && k.i === 0 ? 30 : k.w)), total = w.reduce((s, v) => s + v, 0) + 0.25
+	const mw = a.kids.map((k) => (hot && k.i === 0 ? 14 : k.w + 0.1)), mtotal = mw.reduce((s, v) => s + v, 0) + 0.4
+	a.kids.forEach((k, i) => { k.cpu = (a.cpu * w[i]) / total; k.mem = (a.mem * mw[i]) / mtotal })
+}
+function seed() {
+	S.apps = SEED.map(([id, name, color, base, baseMem, kids]) => ({
+		id, name, color, base, baseMem, seed: hash(id), cpu: 0, mem: baseMem, hist: [],
+		kids: kids.map((name, i) => ({ i, name, w: 0.15 + rnd(hash(id), i) ** 2, cpu: 0, mem: 0 })),
+	}))
+	S.cured = false; S.ticks = 0; S.sel = null; S.q = ''
+	for (const a of S.apps) { const [c, m] = target(a); a.cpu = c; a.mem = m }
+	/* A minute of history from before the load changed, so Corona has a past to show. */
+	const now = S.load
+	if (now === 'runaway') S.load = 'busy'
+	for (let i = 0; i < N; i++) { if (i === N - 9) S.load = now; tick() }
+	S.load = now
+}
+function tick() {
+	S.ticks++
+	for (const a of S.apps) {
+		const [c, m] = target(a)
+		const burst = a.id === 'xcode' && S.load !== 'calm' ? (S.ticks % 7 < 2 ? 3.2 : 0.35) : 1
+		a.cpu = Math.max(0, a.cpu + (c * burst * (0.8 + Math.random() * 0.4) - a.cpu) * 0.6)
+		a.mem = Math.max(0.05, a.mem + (m * (0.98 + Math.random() * 0.04) - a.mem) * 0.3)
+		a.hist.push(a.cpu); if (a.hist.length > N) a.hist.shift()
+		share(a)
+	}
+}
+const match = (a) => !S.q || a.name.toLowerCase().includes(S.q.toLowerCase())
+
+/* ---------- Drawing ---------- */
+const TAU = Math.PI * 2
+const RED = '#ff1745'
+const HEAT = ['#0d2947', '#297fba', '#c4a100', '#e67d21', '#e63845']
+const GRAD = [['#144261', '#0d2947', '#0a1f36'], ['#2470a3', '#1a5275', '#123b5e'], ['#c4a100', '#b8870a', '#a07000'], ['#e67d21', '#d45400', '#bf3826'], ['#e63845', '#bf382b', '#a83326']]
+const GLOW = [null, null, ['#c4a100', 0.3, 7], ['#e67d21', 0.4, 12], ['#ff1745', 0.5, 18]]
+const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255] }
+const mixc = (c, to, k) => c.map((v, i) => v + ((Array.isArray(to) ? to[i] : to) - v) * k)
+const css = (c, a = 1) => `rgba(${c.map((v) => Math.round(v)).join(',')},${clamp(a, 0, 1)})`
+const WHITE = [255, 255, 255]
+/* A color for things that give off light: blue when idle, through amber and orange to red at 30% CPU. */
+const LUM = [[0, rgb('#4aa3e8')], [3, rgb('#4aa3e8')], [10, rgb('#e3b800')], [20, rgb('#f58a25')], [30, rgb('#ff4458')]]
+const lum = (cpu) => { for (let i = 1; i < LUM.length; i++) if (cpu <= LUM[i][0]) return mixc(LUM[i - 1][1], LUM[i][1], (cpu - LUM[i - 1][0]) / (LUM[i][0] - LUM[i - 1][0])); return LUM[LUM.length - 1][1] }
+const easeOut = (t) => 1 - (1 - clamp(t, 0, 1)) ** 3
+const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) }
+const withAlpha = (g, a, fn) => { const keep = g.globalAlpha; g.globalAlpha = keep * clamp(a, 0, 1); fn(); g.globalAlpha = keep }
+const circle = (g, x, y, r) => { g.beginPath(); g.arc(x, y, Math.max(0, r), 0, TAU) }
+const dot = (g, x, y, r, color, a = 1) => withAlpha(g, a, () => { circle(g, x, y, r); g.fillStyle = color; g.fill() })
+const ring = (g, x, y, r, color, a, w) => { if (w > 0 && r > 0) withAlpha(g, a, () => { circle(g, x, y, r); g.strokeStyle = color; g.lineWidth = w; g.stroke() }) }
+const arc = (g, x, y, r, a0, a1, color, a, w, cap = 'round') => withAlpha(g, a, () => { g.beginPath(); g.arc(x, y, Math.max(0, r), a0, a1); g.strokeStyle = color; g.lineWidth = w; g.lineCap = cap; g.stroke() })
+const radial = (g, x, y, r0, r1, stops, fx = x, fy = y) => { const grad = g.createRadialGradient(fx, fy, r0, x, y, Math.max(r1, r0 + 0.01)); for (const [o, c] of stops) grad.addColorStop(o, c); return grad }
+const clipTo = (g, x, y, r, fn) => { g.save(); circle(g, x, y, r); g.clip(); fn(); g.restore() }
+/* The lit disc today's bubble is made of: three stops, lit from the upper left. */
+const disc = (g, x, y, r, cols) => {
+	if (r <= 0.5) return
+	const fx = x - 0.36 * r, fy = y - 0.44 * r, grad = g.createRadialGradient(fx, fy, 0, fx, fy, 1.6 * r)
+	cols.forEach((c, i) => grad.addColorStop(i / (cols.length - 1), c))
+	circle(g, x, y, r); g.fillStyle = grad; g.fill()
+}
+const sheen = (g, x, y, r, a = 0.2) => { const grad = g.createLinearGradient(0, y - r, 0, y); grad.addColorStop(0, `rgba(255,255,255,${a})`); grad.addColorStop(1, 'rgba(255,255,255,0)'); circle(g, x, y, r); g.fillStyle = grad; g.fill() }
+const rim = (g, x, y, r, color, a, w) => ring(g, x, y, r - w / 2, color, a, w)
+const glow = (g, x, y, r0, r1, c, a) => { if (a <= 0 || r1 <= r0) return; circle(g, x, y, r1); g.fillStyle = radial(g, x, y, r0 * 0.8, r1, [[0, css(c, a)], [1, css(c, 0)]]); g.fill() }
+/* A matte disc: one color easing to a darker one from top to bottom, with no sheen and nothing that would round it. */
+const matte = (g, x, y, r, top, bottom) => { if (r <= 0.5) return; const grad = g.createLinearGradient(0, y - r, 0, y + r); grad.addColorStop(0, top); grad.addColorStop(1, bottom); circle(g, x, y, r); g.fillStyle = grad; g.fill() }
+const heatMatte = (g, x, y, r, heat) => matte(g, x, y, r, GRAD[heat][0], GRAD[heat][1])
+/* The edge of a disc, brightest where it faces the pointer. With no pointer it is an even line. */
+const edgeLight = (g, d, r, base = 0.14) => {
+	const far = Math.hypot(d.lx, d.ly), lw = 1 + d.lift, low = base + 0.3 * d.lift, edge = g.createConicGradient(Math.atan2(d.ly, d.lx) - Math.PI, d.x, d.y)
+	for (const [o, a] of [[0, low], [0.28, low], [0.5, Math.min(1, low + 0.8 * far)], [0.72, low], [1, low]]) edge.addColorStop(o, `rgba(255,255,255,${a})`)
+	circle(g, d.x, d.y, r - lw / 2); g.strokeStyle = edge; g.lineWidth = lw; g.stroke()
+}
+/* Light from the pointer falling across a flat disc: strongest on the side it comes from. */
+const wash = (g, d, r, a = 0.2) => {
+	const far = Math.hypot(d.lx, d.ly)
+	if (far < 0.01 || r <= 0.5) return
+	const px = d.x + d.lx * 1.2 * r, py = d.y + d.ly * 1.2 * r
+	circle(g, d.x, d.y, r); g.fillStyle = radial(g, px, py, 0, 1.5 * r, [[0, `rgba(255,255,255,${a * Math.min(1, far * 1.5)})`], [1, 'rgba(255,255,255,0)']]); g.fill()
+}
+const heatGlow = (g, d) => { const h = GLOW[d.heat]; if (h) glow(g, d.x, d.y, d.r, d.r + h[2], rgb(h[0]), h[1]) }
+
+const COLD_MOON = ['#8497ba', '#6c7fa3']
+const SANS = '-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif', MONO = 'ui-monospace, "SF Mono", Menlo, monospace'
+function icon(g, a, x, y, s, alpha = 1) {
+	if (s < 2 || alpha <= 0) return
+	withAlpha(g, alpha, () => {
+		g.save()
+		g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 3; g.shadowOffsetY = 1
+		g.beginPath(); g.roundRect(x - s / 2, y - s / 2, s, s, s * 0.24)
+		const c = rgb(a.color), grad = g.createLinearGradient(0, y - s / 2, 0, y + s / 2)
+		grad.addColorStop(0, css(mixc(c, 255, 0.22))); grad.addColorStop(1, css(mixc(c, 0, 0.12)))
+		g.fillStyle = grad; g.fill()
+		g.restore()
+		g.fillStyle = '#fff'; g.font = `700 ${s * 0.52}px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'middle'
+		g.fillText(a.name[0].toUpperCase(), x, y + s * 0.03)
+	})
+}
+function text(g, str, x, y, size, alpha, opts = {}) {
+	if (alpha <= 0.01) return
+	withAlpha(g, alpha, () => {
+		g.font = `${opts.weight ?? 600} ${size}px ${opts.mono ? MONO : SANS}`; g.textAlign = 'center'; g.textBaseline = 'middle'
+		let s = str
+		if (opts.max) while (s.length > 1 && g.measureText(s === str ? s : s + '…').width > opts.max) s = s.slice(0, -1)
+		g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 1.5; g.shadowOffsetY = 1
+		g.fillStyle = opts.color ?? '#fff'; g.fillText(s === str ? s : s + '…', x, y); g.restore()
+	})
+}
+/* The icon and, on bubbles big enough, the name under it. `figure` swaps the name for a number while pointed at. */
+function content(g, d, r, o = {}) {
+	if (d.bare) return
+	const s = Math.min(o.max ?? 30, r * 2 * (o.k ?? 0.46)), named = Math.max(d.name, o.figure ? d.lift : 0)
+	const y = d.y + (o.dy ?? 0)
+	icon(g, d.app, d.x, y - 7 * named, s, o.alpha ?? 1)
+	const ty = y + s / 2 + 1 - 7 * (1 - named) * 0
+	if (o.figure) {
+		text(g, d.app.name, d.x, ty, 10, d.name * (1 - d.lift), { max: r * 1.68 })
+		text(g, o.figure, d.x, ty, 10, d.lift, { mono: true })
+	} else text(g, d.app.name, d.x, ty, 10, d.name * (o.alpha ?? 1), { max: r * 1.68 })
+}
+
+const STYLES = {
+	today(g, d) {
+		const { x, y, r } = d
+		heatGlow(g, d)
+		disc(g, x, y, r, GRAD[d.heat]); sheen(g, x, y, r)
+		rim(g, x, y, r, '#fff', 0.16 + 0.69 * d.lift, 1 + d.lift)
+		content(g, d, r)
+	},
+
+	/* Today's colors with the gloss taken off: a matte disc. */
+	flat(g, d) {
+		const { x, y, r } = d
+		heatGlow(g, d)
+		heatMatte(g, x, y, r, d.heat)
+		rim(g, x, y, r, '#fff', 0.16 + 0.69 * d.lift, 1 + d.lift)
+		content(g, d, r)
+	},
+
+	/* A flat pane in the app's color. Heat is a ring around it, and the pointer is a lamp held over the field. */
+	glass(g, d) {
+		const { x, y, r } = d, tint = rgb(d.app.color), w = d.heat >= 2 ? 2 : 0, rb = r - w - (w ? 1.5 : 0)
+		heatGlow(g, d)
+		matte(g, x, y, rb, css(mixc(tint, 0, 0.3)), css(mixc(tint, 0, 0.52)))
+		wash(g, { ...d }, rb)
+		edgeLight(g, d, rb)
+		if (w) rim(g, x, y, r, css(mixc(rgb(HEAT[d.heat]), 255, 0.12)), 1, w)
+		content(g, d, rb)
+	},
+
+	/* An outline when idle, filled in when working. */
+	outline(g, d) {
+		const { x, y, r } = d, fill = [0, 0.1, 0.42, 0.72, 1][d.heat], h = Math.max(1, d.heat), col = rgb(HEAT[h])
+		if (d.heat >= 3) heatGlow(g, d)
+		if (fill > 0) withAlpha(g, fill, () => heatMatte(g, x, y, r, h))
+		const w = 1.5 + 0.25 * d.heat
+		rim(g, x, y, r, css(d.heat === 0 ? [112, 128, 160] : mixc(col, 255, 0.18)), d.heat === 0 ? 0.55 : 0.95, w)
+		if (Math.hypot(d.lx, d.ly) > 0.01 || d.lift > 0.01) edgeLight(g, d, r, 0)
+		content(g, d, r, { alpha: Math.min(1, [0.6, 0.82, 1, 1, 1][d.heat] + 0.4 * d.lift) })
+	},
+
+	/* The app is the bubble. Heat is a ring around it. */
+	artwork(g, d) {
+		const { x, y, r } = d, tint = rgb(d.app.color), w = [0, 1.5, 2.5, 3.5, 4.5][d.heat], rb = r - w - (w ? 2 : 0)
+		if (d.heat >= 3) heatGlow(g, d)
+		matte(g, x, y, rb, css(mixc(tint, 255, 0.06)), css(mixc(tint, 0, 0.3)))
+		rim(g, x, y, rb, '#fff', 0.14 + 0.6 * d.lift, 1 + d.lift)
+		if (w) ring(g, x, y, r - w / 2, css(mixc(rgb(HEAT[d.heat]), 255, d.heat === 1 ? 0.25 : 0.12)), 1, w)
+		content(g, d, rb, { max: 36, k: 0.52 })
+	},
+
+	/* A neutral body with a CPU ring: one turn is one core. */
+	gauge(g, d) {
+		const { x, y, r } = d, w = clamp(r * 0.14, 3, 7), rr = r - w / 2 - 2.5, col = lum(d.cpu), laps = d.cpu / 100
+		matte(g, x, y, r, '#262931', '#1a1c23')
+		rim(g, x, y, r, '#fff', 0.1 + 0.6 * d.lift, 1 + d.lift)
+		ring(g, x, y, rr, '#fff', 0.08, w)
+		if (d.cpu > 0.4) {
+			const from = -Math.PI / 2, head = from + TAU * (laps % 1 || (laps >= 1 ? 1 : 0))
+			if (d.cpu > 10) arc(g, x, y, rr, from, from + TAU * Math.min(1, laps), css(col), 0.16, w + 6, 'butt')
+			arc(g, x, y, rr, from, from + TAU * Math.min(1, laps), css(laps > 1 ? mixc(col, 0, 0.28) : col), 1, w)
+			for (let lap = 1; lap < laps; lap++) {
+				const end = from + TAU * Math.min(1, laps - lap), top = lap + 1 >= laps
+				if (top) arc(g, x, y, rr, end - 0.05, end + 0.16, '#000', 0.55, w + 1.5, 'butt')
+				arc(g, x, y, rr, from, end, css(mixc(col, top ? 255 : 0, top ? 0.18 : 0.12)), 1, w)
+			}
+			dot(g, x + Math.cos(head) * rr, y + Math.sin(head) * rr, w * 0.26, '#fff', 0.95)
+		}
+		content(g, d, r - w - 3, { k: 0.56, figure: fcpu(d.cpu) })
+	},
+
+	/* A vessel that fills with CPU. The surface ripples only while the app works. */
+	tank(g, d) {
+		const { x, y, r } = d, col = lum(d.cpu), level = clamp(d.cpu / 100, 0.03, 1)
+		if (d.cpu > 100) glow(g, x, y, r, r + 6 + 8 * Math.min(1, (d.cpu - 100) / 100), col, 0.45)
+		matte(g, x, y, r, '#262931', '#1a1c23')
+		const top = y + r - 2 * r * level, amp = d.still || d.cpu < 8 || level >= 1 ? 0 : Math.min(2.6, 0.6 + d.cpu / 60)
+		const surf = (dx) => top + Math.sin(dx * 0.11 + d.t * 1.5 + d.app.seed) * amp
+		clipTo(g, x, y, r - 1.5, () => {
+			g.beginPath(); g.moveTo(x - r, y + r)
+			for (let dx = -r; dx <= r + 3; dx += 3) g.lineTo(x + dx, surf(dx))
+			g.lineTo(x + r, y + r); g.closePath()
+			const grad = g.createLinearGradient(0, top, 0, y + r)
+			grad.addColorStop(0, css(mixc(col, 255, 0.12), 0.96)); grad.addColorStop(1, css(mixc(col, 0, 0.55), 0.96))
+			g.fillStyle = grad; g.fill()
+			if (level < 1) {
+				g.beginPath()
+				for (let dx = -r; dx <= r + 3; dx += 3) g[dx === -r ? 'moveTo' : 'lineTo'](x + dx, surf(dx))
+				g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 1; g.stroke()
+			}
+		})
+		rim(g, x, y, r, '#fff', 0.16 + 0.6 * d.lift, 1 + d.lift)
+		content(g, d, r, { figure: fcpu(d.cpu) })
+	},
+
+	/* Dark glass with a star inside. The core is CPU. */
+	core(g, d) {
+		const { x, y, r } = d, col = lum(d.cpu), k = Math.min(1, d.cpu / 100)
+		const breathe = d.cpu > 30 && !d.still ? 1 + 0.045 * Math.sin((d.t * TAU) / 3.4 + d.app.seed) : 1
+		if (d.cpu > 40) glow(g, x, y, r * 0.9, r + 8 + 16 * Math.min(1, (d.cpu - 40) / 160), col, 0.5 * Math.min(1, (d.cpu - 40) / 60))
+		matte(g, x, y, r, '#262931', '#1a1c23')
+		const cr = r * (0.62 + 0.5 * Math.sqrt(k)) * breathe, power = 0.36 + 0.64 * Math.min(1, d.cpu / 40)
+		clipTo(g, x, y, r - 1, () => {
+			circle(g, x, y, cr)
+			g.fillStyle = radial(g, x, y, 0, cr, [[0, `rgba(255,255,255,${0.95 * power})`], [0.22, css(mixc(col, 255, 0.4), 0.9 * power)], [0.55, css(col, 0.5 * power)], [1, css(col, 0)]])
+			g.fill()
+		})
+		if (d.cpu > 30) rim(g, x, y, r, css(mixc(col, 255, 0.2)), 0.55 + 0.4 * d.lift, 1 + d.lift)
+		else rim(g, x, y, r, '#fff', 0.13 + 0.6 * d.lift, 1 + d.lift)
+		content(g, d, r)
+	},
+
+	/* The rim is the last minute of CPU, written like a clock hand going round. */
+	corona(g, d) {
+		const { x, y, r } = d, ri = r * (r < 22 ? 0.66 : 0.72), b0 = ri + 2, span = r - b0, hist = d.app.hist, n = hist.length
+		heatGlow(g, { ...d, r: ri })
+		heatMatte(g, x, y, ri, d.heat)
+		rim(g, x, y, ri, '#fff', 0.16 + 0.69 * d.lift, 1 + d.lift)
+		const head = d.head, slot = TAU / N, pad = Math.min(0.03, slot * 0.14)
+		for (let j = 0; j < n; j++) {
+			const s = head - (n - 1 - j), a0 = -Math.PI / 2 + s * slot, v = hist[j]
+			const h = Math.max(1, span * clamp(v / 100, 0.06, 1)) * (j === n - 1 ? d.tip : 1)
+			if (h < 0.3) continue
+			arc(g, x, y, b0 + h / 2, a0 + pad, a0 + slot - pad, css(v > 100 ? mixc(lum(v), 255, 0.3) : lum(v)), Math.min(1, (j + 1) / 6) * 0.95, h, 'butt')
+		}
+		const at = -Math.PI / 2 + (head + 0.5) * slot, tip = b0 + Math.max(1, span * clamp(hist[n - 1] / 100, 0.06, 1)) * d.tip
+		dot(g, x + Math.cos(at) * tip, y + Math.sin(at) * tip, Math.max(1.2, r * 0.035), '#fff', 0.95)
+		content(g, d, ri, { k: 0.5 })
+	},
+
+	/* Helpers ride the rim as moons and fan out under the pointer. */
+	moons(g, d) {
+		const { x, y, r } = d, moons = moonLayout(d), rb = moons.length ? moons.body : r
+		if (d.open > 0.01 && moons.length) {
+			dot(g, x, y, moons.reach, 'rgba(18,18,21,.82)', d.open)
+			ring(g, x, y, moons.reach, '#fff', 0.1 * d.open, 1)
+		}
+		heatGlow(g, { ...d, r: rb })
+		heatMatte(g, x, y, rb, d.heat)
+		rim(g, x, y, rb, '#fff', 0.16 + 0.69 * d.lift, 1 + d.lift)
+		if (moons.length) ring(g, x, y, moons.orbit, '#fff', 0.07 + 0.08 * d.open, 1)
+		for (const m of moons) {
+			if (m.gone) continue
+			const h = heatOf(m.k.cpu, 0), on = d.moon === m.k.i ? 1 : 0, mr = m.r * (1 + 0.12 * on) * (d.moon === m.k.i ? 1 - 0.1 * closing(d.mc) : 1)
+			if (h >= 3) glow(g, m.x, m.y, mr, mr + 5 + 4 * d.open, rgb(GLOW[h][0]), 0.5)
+			matte(g, m.x, m.y, mr, ...(h === 0 ? COLD_MOON : GRAD[h]))
+			rim(g, m.x, m.y, mr, '#fff', (0.2 + 0.7 * on) * Math.min(1, mr / 4), mr > 5 ? 1 + on : 0.6)
+		}
+		if (moons.more > 0) text(g, `+${moons.more}`, x, y + moons.orbit + 1, 9, d.open, { color: 'rgba(255,255,255,.6)' })
+		content(g, d, rb)
+	},
+
+	/* A coin: the icon on the front, the numbers on the back. */
+	flip(g, d) {
+		const { x, y } = d, f = smooth(d.flip), r = d.r + (Math.max(d.r, 32) - d.r) * f, turn = Math.cos(f * Math.PI), back = turn < 0
+		heatGlow(g, { ...d, r })
+		g.save(); g.translate(x, y); g.scale(Math.max(0.03, Math.abs(turn)), 1); g.translate(-x, -y)
+		if (!back || d.bare) {
+			heatMatte(g, x, y, r, d.heat)
+			rim(g, x, y, r, '#fff', 0.16 + 0.69 * d.lift, 1 + d.lift)
+			content(g, d, r)
+		} else {
+			matte(g, x, y, r, '#262931', '#1a1c23')
+			rim(g, x, y, r, css(mixc(rgb(HEAT[Math.max(1, d.heat)]), 255, 0.2)), 0.95, 2)
+			const big = clamp(r * 0.5, 13, 26)
+			text(g, fcpu(d.cpu), x, y - big * 0.28, big, 1, { mono: true, weight: 700, max: r * 1.8 })
+			text(g, fmem(d.mem), x, y + big * 0.6, clamp(r * 0.26, 8.5, 12), 1, { mono: true, weight: 500, color: 'rgba(255,255,255,.62)' })
+		}
+		/* The edge of the coin goes dark as it turns away. */
+		dot(g, x, y, r, '#000', 0.4 * (1 - Math.abs(turn)))
+		g.restore()
+	},
+
+	/* Idle apps sleep, busy ones watch the pointer, and a runaway is wide-eyed. */
+	critters(g, d) { critter(g, d) },
+}
+
+/* ---------- Critters ---------- */
+const INK = '#14161d', BONE = '#efe6cf'
+const line = (g, x0, y0, x1, y1, color, a, w) => withAlpha(g, a, () => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.strokeStyle = color; g.lineWidth = w; g.lineCap = 'round'; g.stroke() })
+const tri = (g, p, color) => { g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[2], p[3]); g.lineTo(p[4], p[5]); g.closePath(); g.fillStyle = g.strokeStyle = color; g.lineWidth = 2; g.lineJoin = 'round'; g.fill(); g.stroke() }
+/* How tired a process is: 0 until it has been above about half a core for most of the last half minute. */
+const tiredOf = (hist) => { const h = hist.slice(-15); return h.length < 8 ? 0 : smooth((h.reduce((t, v) => t + Math.min(1, v / 60), 0) / h.length - 0.4) / 0.5) }
+const pupil = (g, x, y, pr) => { dot(g, x, y, pr, INK); dot(g, x - pr * 0.3, y - pr * 0.3, pr * 0.28, '#fff', 0.9) }
+/* An upper eyelid in the body's color, covering `cover` of the eye from the top. */
+const lidCover = (g, e, cover) => {
+	if (cover <= 0.01) return
+	const top = e.cy - e.R - 1, edge = e.cy - e.R + 2 * e.R * Math.min(1, cover)
+	clipTo(g, e.cx, e.cy, e.R + 0.5, () => { g.fillStyle = e.lidColor; g.fillRect(e.cx - e.R - 1, top, 2 * e.R + 2, edge - top); line(g, e.cx - e.R, edge, e.cx + e.R, edge, INK, 0.6, Math.max(1, e.R * 0.16)) })
+}
+/* Eyes screwed shut: > and <. */
+const scrunch = (g, e, color) => withAlpha(g, 0.9, () => {
+	const k = e.er * 0.7, dir = e.side || 1
+	g.beginPath(); g.moveTo(e.cx + dir * k * 0.6, e.cy - k); g.lineTo(e.cx - dir * k * 0.6, e.cy); g.lineTo(e.cx + dir * k * 0.6, e.cy + k)
+	g.strokeStyle = color; g.lineWidth = Math.max(1.4, e.er * 0.26); g.lineCap = g.lineJoin = 'round'; g.stroke()
+})
+const EYES = {
+	round(g, e) {
+		g.save(); g.translate(e.cx, e.cy); g.scale(1, Math.max(0.12, 1 - e.lid))
+		dot(g, 0, 0, e.R, '#fff')
+		const pr = e.R * (0.52 - 0.2 * Math.max(e.fear, e.hot * 0.6)), reach = e.R - pr - e.R * 0.08
+		pupil(g, e.gx * reach, e.gy * reach, pr)
+		lidCover(g, { ...e, cx: 0, cy: 0 }, 0.3 * e.tired)
+		g.restore()
+	},
+	/* The lid is the reading: heavy when the app is barely busy, gone at a runaway. */
+	lids(g, e) {
+		const rest = clamp(0.52 * (1 - e.ar) ** 1.5 - 0.15 * e.lift, 0, 0.6) * (1 - e.fear) + 0.25 * e.tired, cover = e.lid + (1 - e.lid) * Math.min(0.8, rest)
+		dot(g, e.cx, e.cy, e.R, '#fff')
+		const pr = e.R * (0.5 - 0.18 * Math.max(e.fear, e.hot * 0.6)), reach = e.R - pr - e.R * 0.08
+		clipTo(g, e.cx, e.cy, e.R, () => pupil(g, e.cx + e.gx * reach, e.cy + e.gy * reach * (1 - cover) + cover * e.R * 0.45, pr))
+		lidCover(g, e, cover)
+	},
+	dots(g, e) {
+		const dr = e.er * (0.44 + 0.2 * e.ar + 0.2 * e.fear), wide = Math.max(e.hot, e.fear)
+		g.save(); g.translate(e.cx + e.gx * e.er * 0.3, e.cy + e.gy * e.er * 0.3); g.scale(1, Math.max(0.15, 1 - e.lid))
+		if (wide > 0.02) dot(g, 0, 0, dr * (1 + 0.5 * wide), '#fff'); else ring(g, 0, 0, dr + 0.5, '#fff', 0.3, 1)
+		pupil(g, 0, 0, dr)
+		g.restore()
+	},
+	/* Slit pupils that widen as the app works, and go round when it is frightened. */
+	cat(g, e) {
+		const W = e.R * 1.2, H = e.R * 0.84 * Math.max(0.14, 1 - e.lid - 0.25 * e.tired), wide = Math.max(0.75 * e.ar, e.fear)
+		g.save(); g.translate(e.cx, e.cy); g.rotate(-e.side * 0.2)
+		g.beginPath(); g.moveTo(-W, 0); g.quadraticCurveTo(0, -H * 1.9, W, 0); g.quadraticCurveTo(0, H * 1.9, -W, 0); g.closePath()
+		g.fillStyle = '#f3f5d6'; g.fill(); g.clip()
+		g.beginPath(); g.ellipse(e.gx * W * 0.4, e.gy * H * 0.15, e.R * (0.13 + 0.5 * wide), H * 0.95, 0, 0, TAU); g.fillStyle = INK; g.fill()
+		dot(g, e.gx * W * 0.4 - e.R * 0.12, -H * 0.4, e.R * 0.1, '#fff', 0.9)
+		g.restore()
+	},
+	cyclops(g, e) {
+		g.save(); g.translate(e.cx, e.cy); g.scale(1, Math.max(0.12, 1 - e.lid))
+		dot(g, 0, 0, e.R, '#fff')
+		const ir = e.R * (0.62 - 0.2 * Math.max(e.fear, e.hot * 0.6)), reach = e.R - ir - e.R * 0.06
+		dot(g, e.gx * reach, e.gy * reach, ir, '#3c4a66'); pupil(g, e.gx * reach, e.gy * reach, ir * 0.52)
+		lidCover(g, { ...e, cx: 0, cy: 0 }, 0.3 * e.tired)
+		g.restore()
+	},
+	/* Two lights behind a dark visor. */
+	visor(g, e) {
+		const x = e.cx + e.gx * e.er * 0.35, y = e.cy + e.gy * e.er * 0.2
+		if (e.fear > 0.5) { ring(g, x, y, e.er * 0.55, e.led, 1, Math.max(1.2, e.er * 0.24)); return }
+		const w = e.er * 0.6, h = Math.max(w * 0.4, e.er * 1.3 * (1 - e.lid) * (1 - 0.3 * e.tired))
+		g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, Math.min(w, h) / 2); g.fillStyle = e.led; g.fill()
+	},
+}
+/* Asleep. Each kind of eye closes its own way. */
+const SHUT = {
+	round: (g, e) => arc(g, e.cx, e.cy - e.er * 0.25, e.er * 0.8, 0.12 * Math.PI, 0.88 * Math.PI, '#fff', 0.75, Math.max(1.2, e.er * 0.24)),
+	lids(g, e) {
+		dot(g, e.cx, e.cy, e.er, e.lidColor)
+		arc(g, e.cx, e.cy, e.er - 0.5, 0.08 * Math.PI, 0.92 * Math.PI, '#fff', 0.75, Math.max(1.2, e.er * 0.2))
+		for (const f of [0.2, 0.36]) { const a = (e.side > 0 ? f : 1 - f) * Math.PI, c = Math.cos(a), k = Math.sin(a); line(g, e.cx + c * e.er, e.cy + k * e.er, e.cx + c * e.er * 1.4, e.cy + k * e.er * 1.4, '#fff', 0.7, Math.max(1, e.er * 0.14)) }
+	},
+	dots: (g, e) => line(g, e.cx - e.er * 0.6, e.cy, e.cx + e.er * 0.6, e.cy, '#fff', 0.75, Math.max(1.2, e.er * 0.24)),
+	cat: (g, e) => arc(g, e.cx, e.cy + e.er * 0.45, e.er * 0.85, 1.15 * Math.PI, 1.85 * Math.PI, '#fff', 0.75, Math.max(1.2, e.er * 0.24)),
+	cyclops: (g, e) => arc(g, e.cx, e.cy - e.R * 0.3, e.R * 0.85, 0.12 * Math.PI, 0.88 * Math.PI, '#fff', 0.75, Math.max(1.4, e.R * 0.16)),
+	visor(g, e) { const w = e.er * 0.9, h = Math.max(1.2, e.er * 0.22); withAlpha(g, 0.55, () => { g.beginPath(); g.roundRect(e.cx - w / 2, e.cy - h / 2, w, h, h / 2); g.fillStyle = e.led; g.fill() }) },
+}
+/* A thin CPU ring on the rim: one turn is one core. */
+function cpuRing(g, x, y, r, cpu) {
+	const w = clamp(r * 0.07, 2, 4), rr = r - w / 2 - 1.5, col = lum(cpu), laps = cpu / 100, from = -Math.PI / 2
+	ring(g, x, y, rr, '#000', 0.22, w)
+	if (cpu <= 0.4) return
+	const done = Math.floor(laps), part = laps - done, tone = (n) => (n % 2 ? '#fff' : css(mixc(col, 255, 0.25)))
+	if (done > 0) ring(g, x, y, rr, tone(done - 1), 1, w)
+	if (part > 0.005) { const end = from + TAU * part; if (done > 0) arc(g, x, y, rr, end, end + 0.14, '#000', 0.5, w + 1, 'butt'); arc(g, x, y, rr, from, end, tone(done), 1, w, done > 0 ? 'butt' : 'round') }
+}
+/* Helpers as small critters. At rest only one that is running hot shows, on the rim. */
+function babies(g, d, layout) {
+	for (const m of layout) {
+		const h = heatOf(m.k.cpu, 0), mine = d.moon === m.k.i, show = Math.max(easeOut(d.open), h >= 3 ? 1 : 0)
+		if (show < 0.02) continue
+		const mr = m.r * (mine ? 1.12 * (1 - 0.1 * closing(d.mc)) : 1)
+		withAlpha(g, show, () => {
+			if (h >= 3) glow(g, m.x, m.y, mr, mr + 5 + 4 * d.open, rgb(GLOW[h][0]), 0.5)
+			matte(g, m.x, m.y, mr, ...(h === 0 ? COLD_MOON : GRAD[h]))
+			rim(g, m.x, m.y, mr, '#fff', (0.2 + 0.7 * (mine ? 1 : 0)) * Math.min(1, mr / 4), mr > 5 ? (mine ? 2 : 1) : 0.6)
+			if (mr < 6) return
+			const er = mr * 0.24, fear = mine ? Math.min(1, d.mc * 2.5) : 0
+			for (const side of [-1, 1]) {
+				const e = { cx: m.x + side * mr * 0.38, cy: m.y - mr * 0.04, er, side }
+				if (mine && locking(d.mc) > 0.5) scrunch(g, e, '#fff')
+				else if (m.k.cpu <= 3 && !mine) arc(g, e.cx, e.cy - er * 0.25, er * 0.8, 0.12 * Math.PI, 0.88 * Math.PI, '#fff', 0.8, 1)
+				else { const R = er * (1 + 0.25 * Math.max(fear, h >= 3 ? 1 : 0)), pr = R * (0.55 - 0.2 * fear); dot(g, e.cx, e.cy, R, '#fff'); dot(g, e.cx + d.gx * (R - pr) * 0.8, e.cy + d.gy * (R - pr) * 0.8, pr, INK) }
+			}
+		})
+	}
+	if (layout.more > 0) text(g, `+${layout.more}`, d.x, d.y + layout.orbit + 1, 9, d.open, { color: 'rgba(255,255,255,.6)' })
+}
+function critter(g, d) {
+	d = { peek: 0, startle: 0, tired: 0, open: 0, ...d }
+	const k = d.kit ?? S.critter, { x, y, r } = d
+	/* Ears and horns need room above the head, so the body sits lower and smaller inside the same circle. */
+	const tall = k.ears || k.horns, rb = tall ? r * 0.86 : r, by = tall ? y + r * 0.12 : y
+	const ar = clamp(d.cpu / 100, 0, 1) ** 0.6, hot = smooth((d.cpu - 30) / 70)
+	const fear = Math.max(Math.min(1, d.c * 2.5), 0.6 * d.startle), brace = locking(d.c), held = Math.min(1, d.c * 6)
+	const body = rgb(GRAD[d.heat][0]), layout = k.babies ? moonLayout(d) : []
+	if (layout.length && d.open > 0.01) { dot(g, x, y, layout.reach, 'rgba(18,18,21,.82)', d.open); ring(g, x, y, layout.reach, '#fff', 0.1 * d.open, 1) }
+	heatGlow(g, { ...d, y: by, r: rb })
+	const at = (a, dist) => [x + Math.cos(a) * dist, by + Math.sin(a) * dist]
+	if (k.ears) {
+		const perk = Math.max(d.awake, d.open), len = (0.7 + 0.3 * perk + 0.08 * d.lift) * (1 - 0.4 * fear)
+		for (const side of [-1, 1]) {
+			const a = -Math.PI / 2 + side * ((k.horns ? 0.78 : 0.62) + 0.45 * (1 - perk) + 0.8 * fear * perk), half = 0.21, tip = rb + 0.2 * r * len
+			tri(g, [...at(a - half, rb * 0.93), ...at(a, tip), ...at(a + half, rb * 0.93)], GRAD[d.heat][0])
+			tri(g, [...at(a - half * 0.5, rb * 0.96), ...at(a, rb + (tip - rb) * 0.6), ...at(a + half * 0.5, rb * 0.96)], css(mixc(body, 0, 0.3)))
+		}
+	}
+	if (k.horns && hot > 0.02) {
+		const len = hot * (1 - 0.6 * fear)
+		for (const side of [-1, 1]) { const a = -Math.PI / 2 + side * (k.ears ? 0.3 : 0.5); tri(g, [...at(a - 0.12, rb * 0.93), ...at(a - side * 0.16, rb + 0.2 * r * len), ...at(a + 0.12, rb * 0.93)], BONE) }
+	}
+	heatMatte(g, x, by, rb, d.heat)
+	rim(g, x, by, rb, '#fff', 0.16 + 0.69 * d.lift, 1 + d.lift)
+	if (k.ring) cpuRing(g, x, by, rb, d.cpu)
+
+	const grow = 1 + 0.28 * fear + 0.1 * hot, one = k.eyes === 'cyclops', visor = k.eyes === 'visor'
+	const er = clamp(rb * (k.mouth ? 0.18 : 0.2), 3, 15), ey = by - rb * (k.mouth ? 0.3 : 0.22)
+	const R = one ? clamp(rb * 0.3, 5, 22) * grow : er * grow * (k.eyes === 'lids' ? 1.08 : 1), ex = one ? 0 : rb * 0.34
+	const lidColor = css(mixc(body, d.heat < 2 ? 255 : 0, d.heat < 2 ? 0.1 : 0.16)), led = css(mixc([223, 246, 255], [255, 96, 112], hot))
+	const brow = css(mixc(rgb(GRAD[d.heat][1]), 0, 0.62)), peekSide = d.app.seed % 2 ? 1 : -1
+	if (visor) { g.beginPath(); g.roundRect(x - rb * 0.66, ey - er * 1.1, rb * 1.32, er * 2.2, er * 1.1); g.fillStyle = 'rgba(17,19,26,.92)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 1; g.stroke() }
+	for (const side of one ? [0] : [-1, 1]) {
+		/* Pointing at a sleeper opens one eye. Holding it opens both. */
+		const o = Math.max(d.awake, held, one ? 0.78 * d.peek : side === peekSide ? d.peek : 0)
+		const e = { cx: x + side * (visor ? rb * 0.3 : ex), cy: ey, er, R, side, lid: 1 - clamp((o - 0.5) * 2, 0, 1) * (1 - d.blink), gx: d.gx, gy: d.gy, fear, hot, ar, lift: d.lift, tired: d.tired, lidColor, led }
+		if (brace > 0.5) { if (one) { scrunch(g, { ...e, cx: x - R * 0.45, side: -1 }, '#fff'); scrunch(g, { ...e, cx: x + R * 0.45, side: 1 }, '#fff') } else scrunch(g, e, visor ? led : '#fff') }
+		else if (o < 0.5) SHUT[k.eyes](g, e)
+		else {
+			EYES[k.eyes](g, e)
+			if (d.tired > 0.02 && !visor) arc(g, e.cx, e.cy + R * 0.3, R * 1.08, 0.22 * Math.PI, 0.78 * Math.PI, INK, 0.45 * d.tired, Math.max(1, R * 0.16))
+		}
+		if (k.brows && !visor && o >= 0.5) {
+			/* Down toward the nose as CPU climbs, up when it is frightened. */
+			const tilt = brace > 0.5 ? 0.5 : 0.45 * hot - 0.5 * fear, yb = ey - R - er * (0.36 + 0.18 * d.lift + 0.35 * fear - 0.2 * hot)
+			for (const s of one ? [-1, 1] : [side]) { const cx = one ? x + s * R * 0.55 : e.cx, hl = one ? R * 0.5 : er * 0.85; line(g, cx - s * hl, yb + tilt * hl, cx + s * hl, yb - tilt * hl * 0.6, brow, clamp((o - 0.5) * 4, 0, 1), Math.max(1.6, er * 0.34)) }
+		}
+	}
+	if (k.mouth && rb >= 16) {
+		const my = by + rb * 0.03, mw = rb * 0.19, lw = Math.max(1.3, rb * 0.045), asleep = d.awake < 0.5 && held < 0.5
+		if (fear > 0.3 && brace <= 0.5) { g.beginPath(); g.ellipse(x, my + mw * 0.2, mw * 0.42 * (0.6 + 0.4 * fear), mw * (0.2 + 0.4 * fear), 0, 0, TAU); g.fillStyle = INK; g.globalAlpha *= 0.85; g.fill(); g.globalAlpha /= 0.85 }
+		else {
+			const bend = brace > 0.5 ? 0 : asleep ? 0.2 : 0.55 - hot, w = asleep ? mw * 0.55 : mw
+			withAlpha(g, 0.8, () => { g.beginPath(); g.moveTo(x - w, my - bend * mw * 0.3); g.quadraticCurveTo(x, my + bend * mw * 0.9, x + w, my - bend * mw * 0.3); g.strokeStyle = INK; g.lineWidth = lw; g.lineCap = 'round'; g.stroke() })
+		}
+	}
+	if (!d.bare) {
+		const s = Math.min(k.mouth ? 22 : 24, rb * (k.mouth ? 0.5 : 0.62)), iy = by + rb * (k.mouth ? 0.44 : 0.36)
+		icon(g, d.app, x, iy - 5 * d.name, s); text(g, d.app.name, x, iy + s / 2 + 3, 10, d.name, { max: rb * 1.3 })
+	}
+	if (layout.length) babies(g, d, layout)
+}
+
+/* ---------- Moons: where the helpers sit ---------- */
+function moonLayout(d) {
+	const kids = [...d.app.kids].sort((p, q) => (q.cpu > 20) - (p.cpu > 20) || q.w - p.w), n = kids.length, out = []
+	if (!n) return out
+	const baby = d.babies, small = d.r < 24, shut = baby ? d.r - 1 : d.r - (small ? 2.4 : 4), wide = d.r + 15, big = n > 10 ? 9 : 10
+	const m = Math.min(n, Math.max(3, Math.floor((TAU * wide) / (2 * big + 5)))), o = easeOut(d.open)
+	const most = Math.max(...kids.map((k) => k.mem), 0.001)
+	out.body = baby ? d.r : d.r - (small ? 6.5 : 9); out.more = n - m; out.orbit = shut + (wide - shut) * o; out.reach = wide + big + 6
+	for (let i = 0; i < m; i++) {
+		const k = kids[i], a = -Math.PI / 2 + (i * TAU) / m, part = Math.sqrt(k.mem / most)
+		const r0 = baby ? (k.cpu > 20 ? (small ? 4.5 : 6.5) : small ? 2.4 : 3.2) : small ? 2 : 2.4 + 1.6 * part, r1 = big * (0.82 + 0.18 * part)
+		out.push({ k, x: d.x + Math.cos(a) * out.orbit, y: d.y + Math.sin(a) * out.orbit, r: r0 + (r1 - r0) * o })
+	}
+	return out
+}
+
+/* ---------- Lock On and Implode, as in the app ---------- */
+const closing = (c) => 1 - (1 - clamp(c, 0, 1)) ** 3
+const locking = (c) => smooth((c - 0.7) / 0.3)
+const squeeze = (c) => 1 - 0.06 * closing(c) - 0.04 * locking(c)
+function brackets(g, x, y, dist, turn, lock, a, w) {
+	if (a <= 0 || dist <= 1) return
+	if (lock > 0) { ring(g, x, y, dist, RED, 0.22 * lock * a, 6); ring(g, x, y, dist, RED, 0.6 * lock * a, 1) }
+	for (const [color, part] of [['#fff', 1 - lock], [RED, lock]]) {
+		if (part <= 0) continue
+		for (let k = 0; k < 4; k++) {
+			const ang = turn + (k * Math.PI) / 2, cx = Math.cos(ang), cy = Math.sin(ang), inner = Math.max(0, dist - 6)
+			arc(g, x, y, dist, ang - 0.42, ang + 0.42, color, part * a, w)
+			withAlpha(g, part * a, () => { g.beginPath(); g.moveTo(x + cx * dist, y + cy * dist); g.lineTo(x + cx * inner, y + cy * inner); g.strokeStyle = color; g.lineWidth = w - 0.5; g.lineCap = 'round'; g.stroke() })
+		}
+	}
+}
+function lockOn(g, x, y, r, c) {
+	const close = closing(c), lock = locking(c), dist = r + 5 + 26 * (1 - close) * Math.min(1, 0.4 + r / 40), appear = Math.min(1, c * 6)
+	ring(g, x, y, dist, '#fff', 0.1 * appear * (1 - lock), 1)
+	if (lock > 0) dot(g, x, y, r, RED, 0.2 * lock)
+	brackets(g, x, y, dist, Math.PI / 4 - 1.9 * (1 - close), lock, appear * (0.45 + 0.55 * c), 2 + close)
+}
+const COLLAPSE_MS = 380, WAVE_SPEED = 420, BURST_MS = 950
+const collapseSize = (k) => { k = clamp(k, 0, 1); return Math.max(0, 1 - (2.4 * k ** 3 - 1.4 * k * k)) }
+function implode(g, u, now) {
+	const t = (now - u.t0) / BURST_MS, split = COLLAPSE_MS / BURST_MS, light = u.light
+	if (t < split) {
+		const k = t / split, size = collapseSize(k), spin = k * k * 5, r = u.r * size
+		for (let i = 0; i < 14; i++) {
+			const delay = 0.45 * rnd(u.seed, i), life = (k - delay) / (1 - delay)
+			if (life <= 0) continue
+			const fall = life * life, ang = rnd(u.seed, i + 30) * TAU + fall * 1.6, dist = r + (u.r * 0.5 + 26 * rnd(u.seed, i + 60)) * (1 - fall)
+			dot(g, u.x + Math.cos(ang) * dist, u.y + Math.sin(ang) * dist, 1.2 + 1.4 * rnd(u.seed, i + 90), i % 3 ? css(light) : '#fff', 0.85 * Math.sin(life * Math.PI))
+		}
+		/* It starts as exactly the bubble it replaces, then spins down to a point. */
+		g.save(); g.translate(u.x, u.y); g.rotate(spin); g.scale(size, size)
+		u.draw(g, k)
+		g.restore()
+		if (u.locked) dot(g, u.x, u.y, r, RED, 0.2 * (1 - k))
+		dot(g, u.x, u.y, r, '#fff', 0.8 * k ** 3)
+		for (let i = 0; i < 3; i++) {
+			const a0 = spin * 1.6 + (i * TAU) / 3
+			arc(g, u.x, u.y, r + 4, a0, a0 + 0.5 + 1.6 * k, '#fff', 0.65 * Math.min(1, k * 6) * (1 - k ** 3), 2)
+		}
+		if (u.locked) brackets(g, u.x, u.y, r + 5, Math.PI / 4 + spin, 1, 1 - k * k, 3)
+	} else {
+		const v = (t - split) / (1 - split), front = (WAVE_SPEED * (t - split) * BURST_MS) / 1000 * u.reach, fade = (1 - v) ** 2
+		glow(g, u.x, u.y, 0, u.r * 1.3 + 12, light, 0.4 * fade)
+		const flash = Math.max(0, 1 - v * 3)
+		if (flash > 0) { const core = (8 + u.r * 0.7) * (0.5 + 0.5 * easeOut(v * 3)); circle(g, u.x, u.y, core); g.fillStyle = radial(g, u.x, u.y, 0, core, [[0, `rgba(255,255,255,${flash})`], [0.5, `rgba(255,255,255,${0.5 * flash})`], [1, 'rgba(255,255,255,0)']]); g.fill() }
+		ring(g, u.x, u.y, front, css(light), 0.3 * fade, 3 + 11 * (1 - v))
+		ring(g, u.x, u.y, front, '#fff', 0.9 * fade, 0.5 + 2.5 * (1 - v))
+		const late = Math.max(0, v - 0.2) / 0.8
+		ring(g, u.x, u.y, front * 0.55, '#fff', 0.35 * (1 - late) ** 2, 1.5)
+		for (let i = 0; i < 10; i++) {
+			const ang = (i / 10) * TAU + rnd(u.seed, i) * 0.6, dist = front * (0.5 + 0.4 * rnd(u.seed, i + 40)) + 4
+			dot(g, u.x + Math.cos(ang) * dist, u.y + Math.sin(ang) * dist, 2.2 * (1 - v), css(light), fade)
+		}
+	}
+}
+
+/* ---------- The field ---------- */
+const canvas = $('field'), g = canvas.getContext('2d')
+const balls = new Map(), bursts = [], collapses = [], waves = [], timers = new Set()
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+const HOLD_MS = 650, UNWIND_MS = 180, RETURN_MS = 3000, NOTICE_MS = 1800
+const P = { x: 0, y: 0, inside: false }
+let hold = null, letGo = null, reaped = null, moon = null, demo = null, last = 0, lastTick = 0, cold = true, detailKey = ''
+
+const radius = (a, cpu) => Math.max(clamp(15 + Math.sqrt(a.mem) * 24, 17, 84), Math.min(40, 17 + cpu * 0.12))
+const reach = (b) => b.r * b.scale
+const drawn = (b) => reach(b) * (1 + 0.05 * b.lift)
+const chargeOf = (key, now) =>
+	hold && hold.key === key ? clamp((now - hold.t0) / HOLD_MS, 0, 1)
+	: letGo && letGo.key === key ? Math.max(0, letGo.c - (now - letGo.at) / UNWIND_MS) : 0
+const keyOf = (id, m) => (m == null ? id : `${id}/${m}`)
+
+function integrate(dt, W, H, obstacles = []) {
+	const list = [...balls.values()], was = list.map((b) => [b.x, b.y])
+	for (const b of list) {
+		b.r += (b.target - b.r) * Math.min(1, 0.12 * dt)
+		b.vx += (W / 2 - b.x) * 0.0026 * b.pull * dt; b.vy += (H / 2 - b.y) * 0.0026 * b.pull * dt
+		b.x += b.vx * dt; b.y += b.vy * dt
+	}
+	for (let pass = 0; pass < 4; pass++) {
+		for (let i = 0; i < list.length; i++) {
+			for (let j = i + 1; j < list.length; j++) {
+				const a = list[i], b = list[j], ar = reach(a), br = reach(b)
+				const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy) || 0.01, over = ar + br + 5 - dist
+				if (over <= 0) continue
+				const part = (br * br) / (ar * ar + br * br || 0.01), nx = dx / dist, ny = dy / dist
+				a.x -= nx * over * part * 0.6; a.y -= ny * over * part * 0.6
+				b.x += nx * over * (1 - part) * 0.6; b.y += ny * over * (1 - part) * 0.6
+			}
+			for (const o of obstacles) {
+				const a = list[i], dx = a.x - o.x, dy = a.y - o.y, dist = Math.hypot(dx, dy) || 0.01, over = reach(a) + o.r + 5 - dist
+				if (over > 0) { a.x += (dx / dist) * over * 0.6; a.y += (dy / dist) * over * 0.6 }
+			}
+		}
+	}
+	const keep = 0.88 ** dt
+	list.forEach((b, i) => {
+		const m = reach(b) + 4
+		b.x = Math.min(Math.max(m, W - m), Math.max(m, b.x)); b.y = Math.min(Math.max(m, H - m), Math.max(m, b.y))
+		b.vx = ((b.x - was[i][0]) / dt) * keep; b.vy = ((b.y - was[i][1]) / dt) * keep
+	})
+}
+
+function sync(W, H, sec) {
+	const list = [...S.apps].sort((a, b) => threat(b) - threat(a)), live = new Set(list.map((a) => a.id))
+	for (const [id, b] of balls) if (!live.has(id)) b.leaving = true
+	const ease = cold ? 1 : 1 - Math.exp(-sec / 6)
+	const loads = list.map((a) => { const b = balls.get(a.id); return b && !cold ? b.load + (a.cpu - b.load) * ease : a.cpu })
+	const want = list.map((a, i) => radius(a, loads[i])), area = want.reduce((t, r) => t + Math.PI * r * r, 0)
+	const fit = Math.min(1, Math.sqrt((0.46 * W * H) / Math.max(area, 1)))
+	list.forEach((a, i) => {
+		const target = Math.max(13, want[i] * fit), pull = 0.6 + Math.min(2, (loads[i] * 2 + a.mem * 10) / 60)
+		let b = balls.get(a.id)
+		const fresh = !b
+		if (!b) {
+			const ang = cold ? i * 2.4 : (a.seed % 360) * (Math.PI / 180), far = cold ? 30 + i * 9 : null
+			b = {
+				id: a.id, x: W / 2 + Math.cos(ang) * (far ?? W / 2 - target), y: H / 2 + Math.sin(ang) * (far ?? H / 2 - target), vx: 0, vy: 0,
+				r: target, target, scale: cold ? 1 : 0.01, pull, lift: 0, dim: match(a) ? 0 : 1, named: target * 2 >= 62, nameA: 0,
+				cpu: a.cpu, lx: 0, ly: 0, gx: 0, gy: 0, open: 0, flip: 0, wake: a.cpu > 2.5, awake: a.cpu > 2.5 ? 1 : 0, startle: 0, tired: tiredOf(a.hist), blink: 0, nextBlink: 2000 + Math.random() * 6000, tip: 1,
+			}
+			b.nameA = b.named ? 1 : 0
+			balls.set(a.id, b)
+		}
+		b.app = a; b.load = loads[i]; b.leaving = false
+		if (cold || fresh || Math.abs(target - b.target) > Math.max(2, b.target * 0.1)) b.target = target
+		if (cold || fresh || Math.abs(pull - b.pull) > 0.4) b.pull = pull
+	})
+	if (cold) for (let i = 0; i < 600; i++) integrate(1, W, H)
+}
+
+/* What a bubble's draw function gets: where it is, its readings, and how it answers the pointer. */
+function stateOf(b, now, c = 0) {
+	const a = b.app, mine = moon && moon.id === b.id ? moon.i : null
+	return {
+		app: a, x: b.x, y: b.y, r: drawn(b) * squeeze(c), heat: heatOf(a.cpu, a.mem), cpu: b.cpu, mem: a.mem,
+		lift: b.lift, c, t: now / 1000, lx: b.lx, ly: b.ly, gx: b.gx, gy: b.gy, open: b.open, flip: b.flip, name: b.nameA,
+		awake: b.awake, peek: b.open, startle: b.startle, tired: S.critter.tired ? b.tired : 0, babies: S.style === 'critters' && S.critter.babies, blink: b.blink, tip: b.tip, head: S.ticks % N, still, moon: mine, mc: mine == null ? 0 : chargeOf(keyOf(b.id, mine), now),
+	}
+}
+
+function hit(x, y, now) {
+	const sel = balls.get(S.sel), fan = fanned() && sel && !sel.leaving && sel.open > 0.4 ? moonLayout(stateOf(sel, now)) : []
+	for (const m of fan) if (Math.hypot(x - m.x, y - m.y) <= m.r + 3) return { id: sel.id, moon: m.k.i }
+	let best = null
+	for (const b of balls.values()) {
+		if (b.leaving || Math.hypot(x - b.x, y - b.y) > drawn(b)) continue
+		if (!best || b.lift > best.lift) best = b
+	}
+	if (best) return { id: best.id }
+	/* The gaps between an open fan's helpers belong to their parent, so the fan does not fold while the pointer crosses to one. A neighbour under the fan can still be pointed at. */
+	return fan.length && Math.hypot(x - sel.x, y - sel.y) <= fan.reach ? { id: sel.id } : null
+}
+function point(x, y, inside, now) {
+	P.x = x; P.y = y; P.inside = inside
+	if (!inside) { S.sel = null; moon = null; return }
+	if (hold) return
+	const h = hit(x, y, now)
+	if (h) { S.sel = h.id; moon = h.moon == null ? null : { id: h.id, i: h.moon } }
+	else moon = null
+}
+function press(now) {
+	const h = P.inside && hit(P.x, P.y, now)
+	if (!h) return
+	S.sel = h.id; letGo = null; reaped = null
+	hold = { id: h.id, moon: h.moon ?? null, key: keyOf(h.id, h.moon), t0: now }
+}
+function release(now) {
+	if (!hold) return
+	letGo = { key: hold.key, id: hold.id, moon: hold.moon, c: chargeOf(hold.key, now), at: now }
+	hold = null
+}
+function later(ms, fn) { const t = setTimeout(() => { timers.delete(t); fn() }, ms); timers.add(t) }
+
+function reap(now) {
+	const b = balls.get(hold.id), a = b.app
+	if (hold.moon != null) {
+		const d = stateOf(b, now), m = moonLayout(d).find((x) => x.k.i === hold.moon), kid = m.k, h = heatOf(kid.cpu, 0)
+		bursts.push({
+			x: m.x, y: m.y, r: m.r, t0: now, seed: Math.floor(now), locked: true, reach: 0.45, light: rgb(GRAD[Math.max(1, h)][0]),
+			draw: (g) => matte(g, 0, 0, m.r, ...(h === 0 ? COLD_MOON : GRAD[h])),
+		})
+		reaped = { title: `Reaped ${kid.name}`, line: `${a.name} is still running. It was using CPU ${fcpu(kid.cpu)} · ${fmem(kid.mem)}`, app: a, until: now + NOTICE_MS + 600 }
+		a.kids = a.kids.filter((k) => k !== kid)
+		a.cpu = Math.max(0, a.cpu - kid.cpu); a.mem = Math.max(0.05, a.mem - kid.mem)
+		if (a.id === 'chrome' && kid.i === 0) S.cured = true
+		later(RETURN_MS, () => { a.kids.push(kid); share(a) })
+		b.startle = 1
+		share(a); hold = null; letGo = null; moon = null
+		return
+	}
+	const d = { ...stateOf(b, now, 1), lift: b.lift }, style = STYLES[S.style]
+	bursts.push({
+		x: b.x, y: b.y, r: d.r, t0: now, seed: Math.floor(now), locked: true, reach: 1, light: rgb(GRAD[Math.max(1, d.heat)][0]),
+		draw: (g, k) => style(g, { ...d, x: 0, y: 0, c: 1, name: d.name * Math.max(0, 1 - k * 4), open: d.open * Math.max(0, 1 - k * 3) }),
+	})
+	balls.delete(b.id)
+	for (const o of balls.values()) if (Math.hypot(o.x - b.x, o.y - b.y) - o.r - d.r < 60) o.startle = 1
+	collapses.push({ t0: now, ms: COLLAPSE_MS, x: b.x, y: b.y, r: d.r, pull: 0.25 })
+	waves.push({ t0: now + COLLAPSE_MS, x: b.x, y: b.y, speed: WAVE_SPEED, strength: 0.8, passed: new Set() })
+	reaped = { title: `Reaped ${a.name}`, line: `It was using CPU ${fcpu(a.cpu)} · ${fmem(a.mem)}`, app: a, until: now + NOTICE_MS }
+	S.apps = S.apps.filter((x) => x !== a)
+	later(RETURN_MS, () => { S.apps.push(a) })
+	hold = null; letGo = null; S.sel = null; moon = null
+}
+
+function frame(now) {
+	requestAnimationFrame(frame)
+	const W = canvas.clientWidth, H = canvas.clientHeight
+	if (W < 2 || H < 2) return
+	const ms = clamp(now - last, 0, 32), sec = ms / 1000, dt = ms / 16.667
+	if (now - last > 1000) cold = true
+	last = now
+	if (demo) runDemo(now)
+	if (!lastTick) lastTick = now
+	if (now - lastTick >= TICK_MS) { lastTick = now; tick(); for (const b of balls.values()) b.tip = 0 }
+	if (hold && now - hold.t0 >= HOLD_MS) reap(now)
+	if (cold) { balls.clear(); bursts.length = collapses.length = waves.length = 0 }
+	sync(W, H, sec)
+	if (!cold && dt > 0) {
+		const push = (b, x, y, f, far) => { const dx = b.x - x, dy = b.y - y, dist = Math.max(1, Math.hypot(dx, dy)), k = f * Math.min(1, far / dist); b.vx += (dx / dist) * k; b.vy += (dy / dist) * k }
+		for (let i = waves.length - 1; i >= 0; i--) {
+			const w = waves[i], front = (w.speed * (now - w.t0)) / 1000
+			if (front <= 0) continue
+			for (const b of balls.values()) if (!w.passed.has(b.id) && Math.hypot(b.x - w.x, b.y - w.y) - reach(b) <= front) { w.passed.add(b.id); push(b, w.x, w.y, w.strength, 110) }
+			if (front > 700) waves.splice(i, 1)
+		}
+		const obstacles = []
+		for (let i = collapses.length - 1; i >= 0; i--) {
+			const c = collapses[i], k = (now - c.t0) / c.ms
+			if (k >= 1) { collapses.splice(i, 1); continue }
+			for (const b of balls.values()) push(b, c.x, c.y, -c.pull * dt, 100)
+			obstacles.push({ x: c.x, y: c.y, r: c.r * collapseSize(k) })
+		}
+		animate(now, sec)
+		integrate(dt, W, H, obstacles)
+	}
+	cold = false
+	paint(now, W, H)
+	detail(now)
+}
+
+function animate(now, sec) {
+	const grow = sec / 0.3, quick = 1 - Math.exp(-sec / 0.07), soft = 1 - Math.exp(-sec / 0.12), focus = hold?.id ?? S.sel
+	const hot = [...balls.values()].filter((b) => !b.leaving && b.app.cpu > 30).sort((a, b) => b.app.cpu - a.app.cpu)[0]
+	const gone = bursts.find((u) => now - u.t0 < 1300 && u.reach === 1)
+	for (const [id, b] of balls) {
+		if (b.leaving) { b.scale -= grow; if (b.scale <= 0) { balls.delete(id); continue } }
+		else b.scale = Math.min(1, b.scale + grow)
+		const dia = b.r * 2
+		if (dia >= 62) b.named = true; else if (dia < 56) b.named = false
+		b.nameA = clamp(b.nameA + (b.named ? grow : -grow) * 1.5, 0, 1)
+		const on = id === focus ? 1 : 0
+		b.lift += (on - b.lift) * quick
+		b.dim += ((match(b.app) ? 0 : 1) - b.dim) * quick
+		b.cpu += (b.app.cpu - b.cpu) * (1 - Math.exp(-sec / 0.35))
+		b.tip = Math.min(1, b.tip + sec / 0.4)
+		b.open = clamp(b.open + (on ? sec : -sec) / 0.24, 0, 1)
+		b.flip = clamp(b.flip + (on ? sec : -sec) / 0.3, 0, 1)
+		/* The lamp: your pointer. With no pointer in the field there is no light. */
+		let lx = 0, ly = 0
+		if (P.inside) { const dx = P.x - b.x, dy = P.y - b.y, dist = Math.hypot(dx, dy) || 1, m = Math.min(1, dist / (1.2 * b.r)); lx = (dx / dist) * m; ly = (dy / dist) * m }
+		b.lx += (lx - b.lx) * soft; b.ly += (ly - b.ly) * soft
+		/* Critters look at the pointer, else at where one of them just went, else at the runaway. */
+		const look = P.inside ? P : gone ? gone : hot && hot !== b ? hot : null
+		let gx = 0, gy = 0
+		if (look) { const dx = look.x - b.x, dy = look.y - (b.y - b.r * 0.22), dist = Math.hypot(dx, dy) || 1, m = Math.min(1, dist / 50); gx = (dx / dist) * m; gy = (dy / dist) * m }
+		b.gx += (gx - b.gx) * soft; b.gy += (gy - b.gy) * soft
+		/* It wakes above 3% CPU and only goes back to sleep below 2%, so one that hovers around the limit does not keep nodding off. */
+		if (b.app.cpu > 3) b.wake = true; else if (b.app.cpu < 2) b.wake = false
+		b.awake = clamp(b.awake + (b.wake ? sec : -sec) / 0.25, 0, 1)
+		b.startle = Math.max(0, b.startle - sec / 0.9)
+		b.tired += (tiredOf(b.app.hist) - b.tired) * (1 - Math.exp(-sec / 0.6))
+		/* A drowsy critter blinks slowly, and one that is running away or being held does not blink. */
+		if (!still && b.awake >= 1 && now > b.nextBlink) { b.nextBlink = now + 4000 + Math.random() * 6000; if (b.app.cpu <= 100 && !on) { b.blinkAt = now; b.blinkMs = b.app.cpu < 10 ? 300 : 160 } }
+		const since = b.blinkAt == null ? 1 : (now - b.blinkAt) / b.blinkMs
+		b.blink = since < 1 ? Math.sin(since * Math.PI) : 0
+	}
+}
+
+function paint(now, W, H) {
+	const dpr = window.devicePixelRatio || 1, pw = Math.round(W * dpr), ph = Math.round(H * dpr)
+	if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph }
+	g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H)
+	const style = STYLES[S.style], active = hold ?? letGo, whole = active && active.moon == null ? chargeOf(active.key, now) : 0
+	const order = [...balls.values()].sort((a, b) => a.lift + a.open - (b.lift + b.open))
+	for (const b of order) {
+		const mine = active && active.id === b.id && active.moon == null
+		const d = stateOf(b, now, mine ? whole : 0)
+		withAlpha(g, (1 - 0.86 * b.dim) * (mine ? 1 : 1 - 0.3 * whole), () => style(g, d))
+		if (mine && whole > 0) lockOn(g, d.x, d.y, d.r, whole)
+		if (active && active.id === b.id && active.moon != null) {
+			const c = chargeOf(active.key, now), m = moonLayout(d).find((x) => x.k.i === active.moon)
+			if (m && c > 0) lockOn(g, m.x, m.y, m.r * (1 - 0.1 * closing(c)), c)
+		}
+	}
+	for (let i = bursts.length - 1; i >= 0; i--) {
+		if (now - bursts[i].t0 >= BURST_MS) bursts.splice(i, 1)
+		else implode(g, bursts[i], now)
+	}
+	if (demo) {
+		/* The demo's pointer. */
+		g.save(); g.translate(P.x, P.y); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 15); g.lineTo(4, 11.5); g.lineTo(7, 17.5); g.lineTo(9.5, 16.3); g.lineTo(6.6, 10.4); g.lineTo(11.5, 10.4); g.closePath()
+		g.fillStyle = demo.down ? '#ffd4dc' : '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1; g.fill(); g.stroke(); g.restore()
+	}
+}
+
+function detail(now) {
+	const note = !hold && reaped && reaped.until > now ? reaped : null
+	const list = S.apps, a = note ? null : (list.find((x) => x.id === (hold?.id ?? S.sel)) ?? [...list].sort((x, y) => threat(y) - threat(x))[0])
+	const m = a && (hold ? hold.moon : moon && moon.id === a.id ? moon.i : null), kid = m == null ? null : a.kids.find((k) => k.i === m)
+	const key = note ? note.title : a ? `${a.id}/${kid ? kid.i : ''}/${hold ? 1 : 0}/${S.ticks}` : ''
+	if (key === detailKey) return
+	detailKey = key
+	const bar = $('detail')
+	if (note) bar.innerHTML = `<span class="ic gone" style="--c:${note.app.color}">${esc(note.app.name[0].toUpperCase())}</span><span class="txt"><b>${esc(note.title)}</b><span class="mono">${esc(note.line)}</span></span>`
+	else if (!a) bar.innerHTML = '<span class="hint">Nothing left to reap</span>'
+	else if (kid) bar.innerHTML = `<span class="ic kid" style="--c:${HEAT[Math.max(1, heatOf(kid.cpu, 0))]}"></span><span class="txt"><b>${esc(kid.name)}</b><span class="mono">${esc(a.name)} helper · CPU ${fcpu(kid.cpu)} · ${fmem(kid.mem)}</span></span><span class="hint">${hold ? 'Keep holding' : 'Hold to reap helper'}</span>`
+	else bar.innerHTML = `<span class="ic" style="--c:${a.color}">${esc(a.name[0].toUpperCase())}</span><span class="txt"><b>${esc(a.name)}</b><span class="mono">CPU ${fcpu(a.cpu)} · ${fmem(a.mem)}${a.kids.length ? ` · ${a.kids.length} helpers` : ''}</span></span><span class="hint">${hold ? 'Keep holding' : 'Hold to reap'}</span>`
+	const total = list.reduce((s, x) => s + x.cpu, 0) / 10, mem = 6.2 + list.reduce((s, x) => s + x.mem, 0)
+	$('s-cpu').textContent = total.toFixed(0) + '%'; $('s-mem').textContent = `${mem.toFixed(1)}/36 GB`
+	$('count').textContent = `${list.reduce((s, x) => s + 1 + x.kids.length, 0) + 61} processes`
+}
+
+/* ---------- Pointer ---------- */
+const where = (e) => { const box = canvas.getBoundingClientRect(); return [e.clientX - box.left, e.clientY - box.top] }
+canvas.addEventListener('pointermove', (e) => { if (!demo) point(...where(e), true, performance.now()) })
+canvas.addEventListener('pointerdown', (e) => { if (demo) return; canvas.setPointerCapture(e.pointerId); point(...where(e), true, performance.now()); press(performance.now()) })
+canvas.addEventListener('pointerup', () => { if (!demo) release(performance.now()) })
+canvas.addEventListener('pointercancel', () => { if (!demo) release(performance.now()) })
+canvas.addEventListener('pointerleave', () => { if (!demo && !hold) point(0, 0, false, performance.now()) })
+canvas.addEventListener('contextmenu', (e) => e.preventDefault())
+
+/* ---------- Play: a scripted pointer, so every bubble can be judged the same way ---------- */
+function startDemo() {
+	const live = [...balls.values()].filter((b) => !b.leaving).sort((a, b) => threat(b.app) - threat(a.app))
+	if (live.length < 4) return
+	const [top, ...rest] = live, asleep = S.style === 'critters' && rest.filter((b) => b.app.cpu <= 3).sort((a, b) => b.r - a.r)[0]
+	const tour = [asleep || rest[4] || rest[0], rest[1], rest[0]].map((b) => b.id)
+	release(performance.now())
+	demo = { t0: performance.now(), from: [P.inside ? P.x : canvas.clientWidth - 30, P.inside ? P.y : canvas.clientHeight - 20], tour, top: top.id, step: -1, down: false }
+}
+function runDemo(now) {
+	const LEG = 520, REST = 620, t = now - demo.t0, stops = [...demo.tour, demo.top], i = Math.floor(t / (LEG + REST))
+	const spot = (id) => { const b = balls.get(id); return b ? [b.x + b.r * 0.2, b.y + b.r * 0.15] : null }
+	if (i < stops.length) {
+		const to = spot(stops[i]), from = i === 0 ? demo.from : (spot(stops[i - 1]) ?? demo.from), k = smooth((t - i * (LEG + REST)) / LEG)
+		if (to) point(from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k, true, now)
+		return
+	}
+	const after = t - stops.length * (LEG + REST)
+	if (fanned() && demo.step < 1) {
+		/* Moons: go on to the hottest helper and reap only that. */
+		const b = balls.get(demo.top), m = b && moonLayout(stateOf(b, now))[0]
+		if (m && after < 500) { const from = spot(demo.top), k = smooth(after / 420); point(from[0] + (m.x - from[0]) * k, from[1] + (m.y - from[1]) * k, true, now); return }
+		if (m && demo.step < 0) { point(m.x, m.y, true, now); demo.step = 0; demo.mark = now + 350 }
+		if (demo.step === 0 && now >= demo.mark) { demo.step = 1; demo.down = true; press(now) }
+		return
+	}
+	if (demo.step < 1) { demo.step = 1; demo.down = true; demo.mark = now; press(now) }
+	if (!hold) demo.down = false
+	if (after > 3400) { demo = null; point(0, 0, false, now) }
+}
+
+/* ---------- Shell ---------- */
+function shell() {
+	const critters = S.style === 'critters', n = critters ? critterNote() : NOTES[S.style]
+	$('n-name').textContent = n.name; $('n-what').textContent = n.what; $('n-cost').textContent = n.cost; $('n-moves').textContent = n.moves
+	$('n-try').innerHTML = n.tries.map(([k, v]) => `<div class="try"><span class="ui-kbd">${esc(k)}</span><span>${esc(v)}</span></div>`).join('')
+	$('f-style').textContent = n.name
+	for (const t of document.querySelectorAll('#gallery [data-preset], #gallery [data-style]')) t.setAttribute('aria-pressed', critters ? t.dataset.preset === S.preset : t.dataset.style === S.style)
+	for (const b of $('eyes').children) b.setAttribute('aria-selected', critters && b.dataset.value === S.critter.eyes)
+	for (const b of $('parts').children) b.setAttribute('aria-pressed', critters && !!S.critter[b.dataset.part])
+	sheet()
+}
+function clear() { moon = null; hold = null; letGo = null; detailKey = '' }
+/* Takes a critter's name or an earlier bubble's. */
+function setStyle(id) {
+	const p = PRESETS.find((x) => x[0] === id)
+	if (p) { S.style = 'critters'; S.preset = id; S.critter = { ...p[2] } } else S.style = id
+	clear(); shell()
+}
+function mix(change) {
+	S.style = 'critters'; S.critter = { ...S.critter, ...change }
+	S.preset = PRESETS.find((x) => Object.keys(KIT).every((k) => x[2][k] === S.critter[k]))?.[0] ?? null
+	clear(); shell()
+}
+function restart() { for (const t of timers) clearTimeout(t); timers.clear(); demo = null; hold = letGo = reaped = moon = null; seed(); cold = true; lastTick = 0; detailKey = ''; $('q').value = '' }
+
+const REST = { lift: 0, c: 0, t: 0, lx: 0, ly: 0, gx: -0.5, gy: 0.2, open: 0, flip: 0, name: 0, awake: 1, peek: 0, startle: 0, tired: 0, blink: 0, tip: 1, head: N - 1, still: true, moon: null, mc: 0 }
+const fit = (c, H) => { const W = c.clientWidth, dpr = window.devicePixelRatio || 1, cg = c.getContext('2d'); c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); cg.setTransform(dpr, 0, 0, dpr, 0, 0); cg.clearRect(0, 0, W, H); return [cg, W] }
+/* The same three bubbles in every tile: a runaway, a warm app and an idle one. */
+function specimens() {
+	const pick = (id) => S.apps.find((a) => a.id === id)
+	const trio = [[pick('chrome') ?? S.apps[0], 0.27, 0.52, 22, 212, 9.4], [pick('slack') ?? S.apps[1], 0.64, 0.38, 15, 14, 0.9], [pick('notes') ?? S.apps[2], 0.87, 0.68, 11, 0.3, 0.14]]
+	for (const tile of document.querySelectorAll('.tile')) {
+		const c = tile.querySelector('canvas')
+		if (c.clientWidth < 2) continue
+		const [cg, W] = fit(c, c.clientHeight), H = c.clientHeight, k = PRESETS.find((x) => x[0] === tile.dataset.preset)[2]
+		for (const [app, fx, fy, r, cpu, mem] of trio) {
+			const sample = { ...app, hist: [], kids: app.kids.map((kid, i) => ({ ...kid, cpu: cpu > 100 && i === 0 ? 180 : 1 })) }
+			critter(cg, { ...REST, app: sample, x: W * fx, y: H * fy, r, heat: heatOf(cpu, mem), cpu, mem, awake: cpu > 3 ? 1 : 0, tired: k.tired && cpu > 100 ? 1 : 0, babies: k.babies, kit: k })
+		}
+	}
+}
+/* One bubble in each state it can be in, so nothing depends on catching it in the panel. */
+function sheet() {
+	const c = $('sheet'), W0 = c.clientWidth
+	if (W0 < 2) return
+	const k = S.style === 'critters' ? S.critter : null
+	const states = [
+		['Asleep', { cpu: 0.4 }], ['Pointed at', { cpu: 0.4, lift: 1, peek: 1, open: 1, flip: 1 }], ['5%', { cpu: 5 }], ['15%', { cpu: 15 }], ['40%', { cpu: 40 }], ['200%', { cpu: 200 }],
+		...(k?.tired ? [['Busy a while', { cpu: 90, tired: 1 }]] : []),
+		['Held', { cpu: 40, c: 0.45, lift: 1 }], ['Locked', { cpu: 40, c: 1, lift: 1 }], ['Neighbour reaped', { cpu: 40, startle: 1 }],
+	]
+	const rows = W0 < 380 ? 3 : 2, cols = Math.ceil(states.length / rows), ROW = 80
+	c.style.height = rows * ROW + 'px'
+	const [cg, W] = fit(c, rows * ROW), cell = W / cols, r = Math.min(25, cell / 2 - 6), ink = getComputedStyle(c).color
+	const app = { id: 'sample', name: 'Xcode', color: '#1b7df0', seed: 4, kids: [], hist: Array.from({ length: N }, (_, i) => 20 + 60 * rnd(4, i)) }
+	states.forEach(([label, o], i) => {
+		const cpu = o.cpu, hold = o.c ?? 0, x = cell * (i % cols + 0.5), y = ROW * Math.floor(i / cols) + 34
+		const d = { ...REST, gx: 0.35, gy: 0.25, app, x, y, r: r * squeeze(hold), heat: heatOf(cpu, 0.15), cpu, mem: 0.15, awake: cpu > 3 ? 1 : 0, babies: false, kit: k ? { ...k, babies: false } : null, ...o, open: k ? 0 : (o.open ?? 0) }
+		if (k) critter(cg, d); else STYLES[S.style](cg, d)
+		if (hold >= 1) brackets(cg, x, y, d.r + 4, Math.PI / 4, 1, 1, 2.5)
+		cg.font = `11px ${SANS}`; cg.textAlign = 'center'; cg.textBaseline = 'middle'; cg.fillStyle = ink; cg.fillText(label, x, y + 37)
+	})
+}
+
+$('gallery').innerHTML = CGROUPS.map(([label, verdict], i) => `<div class="grp"><p><span class="pick">${esc(label)}.</span> <span class="ui-muted">My pick: ${esc(verdict)}</span></p><div class="tiles">${PRESETS.filter((x) => x[3] === i).map(([id, name]) => `<button class="tile" data-preset="${id}" aria-pressed="false"><canvas aria-hidden="true"></canvas>${esc(name)}</button>`).join('')}</div></div>`).join('')
+	+ `<div class="grp"><p class="ui-label">Earlier bubbles</p><div class="chips">${EARLIER.map((id) => `<button class="chip" data-style="${id}" aria-pressed="false">${esc(NOTES[id].name)}</button>`).join('')}</div></div>`
+$('parts').innerHTML = PARTS.map(([id, name]) => `<button class="chip" data-part="${id}" aria-pressed="false">${esc(name)}</button>`).join('')
+$('gallery').addEventListener('click', (e) => { const t = e.target.closest('[data-preset], [data-style]'); if (t) setStyle(t.dataset.preset ?? t.dataset.style) })
+$('eyes').addEventListener('change', (e) => mix({ eyes: e.detail.value }))
+$('parts').addEventListener('click', (e) => { const t = e.target.closest('[data-part]'); if (t) mix({ [t.dataset.part]: !S.critter[t.dataset.part] }) })
+$('load').addEventListener('change', (e) => { S.load = e.detail.value; S.cured = false })
+$('play').addEventListener('click', startDemo)
+$('reset').addEventListener('click', restart)
+$('q').addEventListener('input', (e) => { S.q = e.target.value })
+addEventListener('resize', () => { specimens(); sheet() })
+
+seed(); shell(); specimens()
+requestAnimationFrame(frame)
+/* Hooks for recording the playground. */
+window.lab = { setStyle, mix, play: startDemo, reset: restart, setLoad: (v) => { S.load = v; S.cured = false; for (const b of $('load').children) b.setAttribute('aria-selected', b.dataset.value === v) } }
+}
+</script>

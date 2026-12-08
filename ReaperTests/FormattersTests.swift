@@ -109,4 +109,25 @@ final class FormattersTests: XCTestCase {
         let total: UInt64 = 16 * 1_073_741_824
         XCTAssertEqual(Formatters.memoryShort(used: used, total: total), "7/16G")
     }
+
+    // MARK: - duration(_:)
+
+    func testDurationUnderAMinute() {
+        XCTAssertEqual(Formatters.duration(59), "<1 min")
+    }
+
+    func testDurationInMinutes() {
+        XCTAssertEqual(Formatters.duration(18 * 60), "18 min")
+    }
+
+    func testDurationCountsOnlyWholeMinutes() {
+        // 1 min 59 s is not yet two minutes.
+        XCTAssertEqual(Formatters.duration(119), "1 min")
+        XCTAssertEqual(Formatters.duration(120), "2 min")
+    }
+
+    func testDurationInHoursFromNinetyMinutes() {
+        XCTAssertEqual(Formatters.duration(89 * 60), "89 min")
+        XCTAssertEqual(Formatters.duration(90 * 60), "1.5 h")
+    }
 }

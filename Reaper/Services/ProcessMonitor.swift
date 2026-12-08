@@ -3,6 +3,11 @@ import AppKit
 
 final class ProcessMonitor {
     private var previousSamples: [pid_t: (cpuTime: UInt64, timestamp: TimeInterval)] = [:]
+    /// What each process was started as, by its pid and name. Asking the kernel for it is
+    /// the slowest part of a sample, and the answer stays the same while the name does.
+    private var paths: [pid_t: (name: String, path: String?)] = [:]
+    /// Each app's icon, by its pid and bundle. Loading one is slow, and it does not change.
+    private var icons: [pid_t: (bundle: String?, icon: NSImage?)] = [:]
     private let machTimeToNanos: Double = {
         var info = mach_timebase_info_data_t()
         mach_timebase_info(&info)
@@ -39,15 +44,32 @@ final class ProcessMonitor {
 
             let app = appsByPID[raw.pid]
             let isApp = app?.activationPolicy == .regular
+            var icon: NSImage?
+            if let app {
+                if let known = icons[raw.pid], known.bundle == app.bundleIdentifier, known.icon != nil {
+                    icon = known.icon
+                } else {
+                    icon = app.icon
+                    icons[raw.pid] = (app.bundleIdentifier, icon)
+                }
+            }
 
-            let processPath = app != nil ? nil : executablePath(for: raw.pid)
+            var processPath: String?
+            if app == nil {
+                if let known = paths[raw.pid], known.name == raw.name {
+                    processPath = known.path
+                } else {
+                    processPath = executablePath(for: raw.pid)
+                    paths[raw.pid] = (raw.name, processPath)
+                }
+            }
 
             result.append(ProcessInfo(
                 pid: raw.pid,
                 name: app?.localizedName ?? raw.name,
                 cpu: cpuPercent,
                 memory: raw.memory,
-                icon: app?.icon,
+                icon: icon,
                 isApp: isApp,
                 parentPID: raw.parentPID,
                 bundleIdentifier: app?.bundleIdentifier,
@@ -57,6 +79,8 @@ final class ProcessMonitor {
 
         let activePIDs = Set(rawProcs.map(\.pid))
         previousSamples = previousSamples.filter { activePIDs.contains($0.key) }
+        paths = paths.filter { activePIDs.contains($0.key) }
+        icons = icons.filter { activePIDs.contains($0.key) }
 
         return result
     }

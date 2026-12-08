@@ -4,7 +4,10 @@ import KeyboardShortcuts
 struct SettingsView: View {
     @ObservedObject var viewModel: SettingsViewModel
     @ObservedObject var updaterService: UpdaterService
-    @AppStorage("menuBarStyle") private var menuBarStyle: String = MenuBarStyle.skull.rawValue
+    @AppStorage("menuBarStyle") private var menuBarStyle: String = MenuBarStyle.dome.rawValue
+    @AppStorage(OrbitHoldEffect.storageKey) private var holdEffect = OrbitHoldEffect.standard.rawValue
+    @AppStorage(OrbitReapEffect.storageKey) private var reapEffect = OrbitReapEffect.standard.rawValue
+    @AppStorage(OrbitBubbleStyle.storageKey) private var bubbleStyle = OrbitBubbleStyle.standard.rawValue
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -21,6 +24,43 @@ struct SettingsView: View {
                 Picker("", selection: $menuBarStyle) {
                     ForEach(MenuBarStyle.allCases) { style in
                         Text(style.rawValue).tag(style.rawValue)
+                    }
+                }
+                .frame(width: 140)
+            }
+
+            // Orbit bubbles and effects
+            HStack {
+                Text("Orbit bubble")
+                    .font(.system(size: 12))
+                Spacer()
+                Picker("", selection: $bubbleStyle) {
+                    ForEach(OrbitBubbleStyle.allCases) { style in
+                        Text(style.rawValue).tag(style.rawValue)
+                    }
+                }
+                .frame(width: 140)
+            }
+
+            HStack {
+                Text("Orbit hold effect")
+                    .font(.system(size: 12))
+                Spacer()
+                Picker("", selection: $holdEffect) {
+                    ForEach(OrbitHoldEffect.allCases) { effect in
+                        Text(effect.rawValue).tag(effect.rawValue)
+                    }
+                }
+                .frame(width: 140)
+            }
+
+            HStack {
+                Text("Orbit reap animation")
+                    .font(.system(size: 12))
+                Spacer()
+                Picker("", selection: $reapEffect) {
+                    ForEach(OrbitReapEffect.allCases) { effect in
+                        Text(effect.rawValue).tag(effect.rawValue)
                     }
                 }
                 .frame(width: 140)

@@ -211,8 +211,8 @@ struct DomeSelfLamp: View {
     var body: some View {
         Button(action: action) {
             MiniLamp(size: 30, wake: isOn ? 1 : isHovering ? 0.6 : 0) {
-                Image(systemName: isOn ? "chevron.up" : "gearshape.fill")
-                    .font(.system(size: isOn ? 11 : 12, weight: .semibold))
+                Image(systemName: isOn ? "xmark" : "gearshape.fill")
+                    .font(.system(size: isOn ? 11 : 12, weight: isOn ? .bold : .semibold))
                     .foregroundStyle(.white)
             }
             .contentShape(Circle())
@@ -259,13 +259,131 @@ struct LampControl<Inner: View>: View {
     }
 }
 
+/// The hotkey, as the keys that make it. A click on them listens for the next shortcut:
+/// Escape leaves the hotkey as it was, and Delete takes it away.
+struct HotkeyKeys: View {
+    @State private var shortcut = KeyboardShortcuts.getShortcut(for: .togglePanel)
+    @State private var isRecording = false
+    /// The modifiers that are down while it listens.
+    @State private var held: NSEvent.ModifierFlags = []
+    @State private var monitor: Any?
+    @State private var isHovering = false
+
+    private static let modifiers: NSEvent.ModifierFlags = [.control, .option, .shift, .command]
+
+    var body: some View {
+        Button(action: { isRecording ? stop() : record() }) {
+            VStack(spacing: 4) {
+                HStack(spacing: 3) {
+                    ForEach(Array(keys.enumerated()), id: \.offset) { _, key in
+                        keycap(key)
+                    }
+                }
+                // As tall as the lamps beside it, and as wide a place in their row as one of
+                // them has. The keys reach past it on both sides.
+                .frame(height: 44)
+                .fixedSize()
+                .frame(width: 76)
+                Text(isRecording ? "Esc to cancel" : "Hotkey")
+                    .font(.system(size: 10))
+                    .foregroundStyle(isRecording ? Tone.ring : Tone.dim)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
+        .onDisappear(perform: stop)
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in stop() }
+        .help(isRecording ? "Type the new hotkey. Delete takes it away." : "Change the hotkey")
+        .accessibilityLabel("Hotkey")
+        .accessibilityValue(isRecording ? "Type the new hotkey" : shortcut?.description ?? "None")
+    }
+
+    /// What is written on each key: the hotkey's keys, or while it listens, the modifiers
+    /// that are down and a place for the key to come.
+    private var keys: [String] {
+        if isRecording {
+            return held.ks_symbolicRepresentation.map(String.init) + [held.isEmpty ? "Type keys" : "…"]
+        }
+        guard let shortcut else { return ["Record"] }
+        let modifiers = shortcut.modifiers.ks_symbolicRepresentation
+        return modifiers.map(String.init) + [String(shortcut.description.dropFirst(modifiers.count))]
+    }
+
+    private func keycap(_ key: String) -> some View {
+        let tones = OrbitBubblePainter.bodyTones(fever: 0)
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        let isLit = isRecording || isHovering
+        return Text(key)
+            .font(.system(size: key.count > 1 ? 10 : 12, weight: .semibold))
+            .foregroundStyle(.white.opacity(shortcut == nil && !isRecording ? 0.6 : 1))
+            .padding(.horizontal, key.count > 1 ? 7 : 0)
+            .frame(minWidth: 22, minHeight: 24)
+            .background(shape.fill(LinearGradient(
+                colors: isLit ? [tones.lit, tones.top] : [tones.top, tones.bottom], startPoint: .top, endPoint: .bottom
+            )))
+            .overlay(shape.strokeBorder(isRecording ? Tone.ring.opacity(0.9) : Tone.rim, lineWidth: 1))
+    }
+
+    private func record() {
+        guard monitor == nil else { return }
+        isRecording = true
+        held = []
+        // The hotkey itself can be typed without it doing what it does.
+        KeyboardShortcuts.isEnabled = false
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown]) { event in
+            switch event.type {
+            case .flagsChanged:
+                held = event.modifierFlags.intersection(Self.modifiers)
+                return event
+            case .keyDown:
+                take(event)
+                return nil
+            default:
+                // A click anywhere else is the end of it. A click on the keys is the button's.
+                if !isHovering { stop() }
+                return event
+            }
+        }
+    }
+
+    private func take(_ event: NSEvent) {
+        let modifiers = event.modifierFlags.intersection(Self.modifiers)
+        if modifiers.isEmpty, event.keyCode == 53 { return stop() }
+        if modifiers.isEmpty, event.keyCode == 51 || event.keyCode == 117 {
+            KeyboardShortcuts.setShortcut(nil, for: .togglePanel)
+            shortcut = nil
+            return stop()
+        }
+        // Shift alone does not make a hotkey that works, and a function key needs no modifier.
+        let isFunctionKey = event.specialKey.map {
+            (NSEvent.SpecialKey.f1.rawValue...NSEvent.SpecialKey.f35.rawValue).contains($0.rawValue)
+        } ?? false
+        guard !modifiers.subtracting(.shift).isEmpty || isFunctionKey, let typed = KeyboardShortcuts.Shortcut(event: event) else {
+            NSSound.beep()
+            return
+        }
+        KeyboardShortcuts.setShortcut(typed, for: .togglePanel)
+        shortcut = typed
+        stop()
+    }
+
+    private func stop() {
+        guard let monitor else { return }
+        NSEvent.removeMonitor(monitor)
+        self.monitor = nil
+        isRecording = false
+        held = []
+        KeyboardShortcuts.isEnabled = true
+    }
+}
+
 /// Settings as a field of lamps inside the dome. It has what a person sets: the menu bar
 /// icon, how often to refresh, launching at login, updates and the hotkey. Reaper's own
 /// lamp is here too, and holding it quits Reaper, as holding an app reaps it.
 struct DomeSettings: View {
     @ObservedObject var viewModel: SettingsViewModel
     @ObservedObject var updaterService: UpdaterService
-    let processCount: Int
     let holdDuration: TimeInterval
     let relabel: () -> Void
     let close: () -> Void
@@ -276,63 +394,67 @@ struct DomeSettings: View {
     private static let intervals: [Double] = [1, 2, 3, 5]
 
     var body: some View {
-        VStack(spacing: 11) {
-            caption("Menu bar icon")
-            HStack(alignment: .top, spacing: 6) {
-                icon(.dome, image: MenuBarRenderer.dome(fill: 0.3, severity: 0), isTemplate: true)
-                icon(.skull, image: MenuBarRenderer.skull(fill: 0), isTemplate: false)
-                LampControl(title: "CPU beside it", isOn: showsCPU, action: { showsCPU.toggle() }) { dot }
-            }
-            caption("Refresh every")
-            HStack(spacing: 8) {
-                ForEach(Self.intervals, id: \.self) { seconds in
-                    LampControl(size: 38, isOn: viewModel.refreshInterval == seconds, isToggle: false, action: {
-                        viewModel.refreshInterval = seconds
-                        viewModel.saveRefreshInterval()
-                    }) {
-                        Text(String(format: "%.0f s", seconds))
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.white)
+        VStack(spacing: 20) {
+            VStack(spacing: 9) {
+                caption("Menu bar icon")
+                HStack(alignment: .top, spacing: 6) {
+                    icon(.dome, image: MenuBarRenderer.dome(fill: 0.3, severity: 0), isTemplate: true)
+                    icon(.skull, image: MenuBarRenderer.skull(fill: 0), isTemplate: false)
+                    LampControl(title: "CPU beside it", isOn: showsCPU, action: { showsCPU.toggle() }) {
+                        Circle().fill(.white).frame(width: 5, height: 5)
                     }
-                    .accessibilityLabel(String(format: "Every %.0f seconds", seconds))
                 }
             }
-            HStack(alignment: .top, spacing: 6) {
-                LampControl(title: "Launch at login", isOn: viewModel.launchAtLogin, action: {
-                    viewModel.setLaunchAtLogin(!viewModel.launchAtLogin)
-                }) { dot }
-                LampControl(title: "Update automatically", isOn: updaterService.automaticallyChecksForUpdates, action: {
-                    updaterService.automaticallyChecksForUpdates.toggle()
-                }) { dot }
-                VStack(spacing: 4) {
-                    KeyboardShortcuts.Recorder(for: .togglePanel)
-                        .frame(width: 112, height: 44)
-                    Text("Hotkey")
-                        .font(.system(size: 10))
-                        .foregroundStyle(Tone.dim)
+            VStack(spacing: 9) {
+                caption("Refresh every")
+                HStack(spacing: 8) {
+                    ForEach(Self.intervals, id: \.self) { seconds in
+                        LampControl(size: 38, isOn: viewModel.refreshInterval == seconds, isToggle: false, action: {
+                            viewModel.refreshInterval = seconds
+                            viewModel.saveRefreshInterval()
+                        }) {
+                            Text(String(format: "%.0f s", seconds))
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(.white)
+                        }
+                        .accessibilityLabel(String(format: "Every %.0f seconds", seconds))
+                    }
                 }
             }
-            HStack(alignment: .top, spacing: 6) {
-                LampControl(title: "Label the parts", size: 34, isOn: false, isToggle: false, action: relabel) { dot }
-                quit
-                LampControl(title: "Check for updates", size: 34, isOn: false, isToggle: false, action: {
-                    updaterService.checkForUpdates()
-                }) {
-                    Image(systemName: "arrow.down")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.white)
+            VStack(spacing: 14) {
+                HStack(alignment: .top, spacing: 6) {
+                    LampControl(title: "Launch at login", isOn: viewModel.launchAtLogin, action: {
+                        viewModel.setLaunchAtLogin(!viewModel.launchAtLogin)
+                    }) { glyph("power") }
+                    LampControl(title: "Update automatically", isOn: updaterService.automaticallyChecksForUpdates, action: {
+                        updaterService.automaticallyChecksForUpdates.toggle()
+                    }) { glyph("arrow.triangle.2.circlepath") }
+                    HotkeyKeys()
                 }
-                .disabled(!updaterService.canCheckForUpdates)
+                HStack(alignment: .top, spacing: 6) {
+                    LampControl(title: "Label the parts", size: 34, isOn: false, isToggle: false, action: relabel) {
+                        glyph("tag.fill", size: 11)
+                    }
+                    quit
+                    LampControl(title: "Check for updates", size: 34, isOn: false, isToggle: false, action: {
+                        updaterService.checkForUpdates()
+                    }) { glyph("arrow.down.to.line", size: 11) }
+                    .disabled(!updaterService.canCheckForUpdates)
+                }
             }
-            Text("Reaper \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") · \(processCount) processes")
+            Text("Reaper \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
                 .font(.system(size: 10))
                 .foregroundStyle(.white.opacity(0.32))
+                .padding(.top, 8)
         }
         .onExitCommand(perform: close)
     }
 
-    private var dot: some View {
-        Circle().fill(.white).frame(width: 5, height: 5)
+    /// What a lamp does, drawn on it, so the lamps are told apart without their titles.
+    private func glyph(_ name: String, size: CGFloat = 13) -> some View {
+        Image(systemName: name)
+            .font(.system(size: size, weight: .bold))
+            .foregroundStyle(.white)
     }
 
     private func caption(_ text: String) -> some View {
@@ -357,7 +479,9 @@ struct DomeSettings: View {
         let isHeld = quitStart != nil
         return VStack(spacing: 4) {
             MiniLamp(size: 34, wake: isHeld ? 1 : 0) {
-                Circle().fill(isHeld ? Color.white : Color.reaperRed).frame(width: 5, height: 5)
+                Image(systemName: "rectangle.portrait.and.arrow.right")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(isHeld ? Color.white : Tone.ember)
             }
             .overlay {
                 Circle()

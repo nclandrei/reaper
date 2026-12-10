@@ -1065,14 +1065,14 @@ extension OrbitPanelView {
             if isAway, let settingsViewModel, let updaterService {
                 DomeSettings(
                     viewModel: settingsViewModel, updaterService: updaterService,
-                    processCount: chrome.processCount, holdDuration: Self.holdDuration,
+                    holdDuration: Self.holdDuration,
                     relabel: {
                         isCoached = false
                         showSettings.wrappedValue = false
                     },
                     close: { showSettings.wrappedValue = false }
                 )
-                .padding(.top, 34)
+                .padding(.top, 8)
                 .transition(.opacity)
             } else {
                 DomeApex(

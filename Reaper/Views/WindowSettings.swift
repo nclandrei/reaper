@@ -10,14 +10,14 @@ struct WindowSettings: View {
     @ObservedObject var viewModel: SettingsViewModel
     @ObservedObject var updaterService: UpdaterService
     let close: () -> Void
-    @AppStorage("menuBarStyle") private var menuBarStyle = MenuBarStyle.dome.rawValue
+    @AppStorage("menuBarStyle") private var menuBarStyle = MenuBarStyle.appOnFire.rawValue
     @AppStorage(WindowStyle.showsCPUKey) private var showsCPU = false
 
     private static let intervals: [Double] = [1, 2, 3, 5]
 
     /// The icons offered, and the stored one when it is another.
     private var icons: [MenuBarStyle] {
-        let offered: [MenuBarStyle] = [.lamp, .skull, .ringGauge]
+        let offered: [MenuBarStyle] = [.appOnFire, .lamp, .skull, .ringGauge]
         guard let stored = MenuBarStyle(rawValue: menuBarStyle), !offered.contains(stored) else { return offered }
         return offered + [stored]
     }
@@ -33,7 +33,7 @@ struct WindowSettings: View {
                             selected: icons.firstIndex { $0.rawValue == menuBarStyle } ?? 0
                         ) { menuBarStyle = icons[$0].rawValue }
                     }
-                    if menuBarStyle == MenuBarStyle.lamp.rawValue {
+                    if [MenuBarStyle.appOnFire, .lamp].map(\.rawValue).contains(menuBarStyle) {
                         row("Show CPU beside it") { toggle($showsCPU) }
                     }
                 }

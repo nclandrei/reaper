@@ -6,6 +6,9 @@ enum MenuBarStyle: String, CaseIterable, Identifiable {
     case lamp = "Lamp"
     /// The Dome window, small: its rim is total CPU, and it fills when an app burns.
     case dome = "Dome"
+    /// A ring of total CPU, and in its place the icon of an app that burns unattended, on
+    /// flames that grow and redden as it burns.
+    case appOnFire = "App on Fire"
     case pillBar = "Pill Bar"
     case segments = "Segments"
     case thinLine = "Thin Line"

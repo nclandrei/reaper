@@ -30,6 +30,9 @@ final class ProcessListViewModel: ObservableObject {
     private(set) var sampleCount = 0
     /// The CPU each group has spent while unattended, by group, as of `lastSample`.
     private(set) var burns: [pid_t: Burn] = [:]
+    /// The group that burns the most unattended, for the menu bar: its level and its icon.
+    /// It is found among all the groups, and not only those a search has left in `groups`.
+    private(set) var worstBurn: (level: Double, icon: NSImage)?
     private var burnTracker = BurnTracker()
     let groupHistorySize = 31
 
@@ -127,6 +130,9 @@ final class ProcessListViewModel: ObservableObject {
             frontmost: front == ownPID ? nil : front, at: now
         )
         burns = burnTracker.burns
+        worstBurn = Burn.worst(of: burns).flatMap { worst in
+            groups.first { $0.id == worst.id }.map { (worst.level, $0.shownIcon) }
+        }
     }
 
     func toggleExpanded(_ groupID: pid_t) {

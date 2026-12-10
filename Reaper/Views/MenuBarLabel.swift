@@ -18,13 +18,19 @@ enum MenuBarRenderer {
         return (ctx, w, h)
     }
 
-    private static func finish(_ ctx: CGContext, w: CGFloat, h: CGFloat) -> NSImage {
+    private static func finish(_ ctx: CGContext, w: CGFloat, h: CGFloat, isTemplate: Bool = true) -> NSImage {
         guard let cg = ctx.makeImage() else {
             let fb = NSImage(size: .zero); fb.isTemplate = true; return fb
         }
         let img = NSImage(cgImage: cg, size: NSSize(width: w, height: h))
-        img.isTemplate = true
+        img.isTemplate = isTemplate
         return img
+    }
+
+    /// 0 up to `from`, 1 from `to`, and an easy curve between them.
+    private static func ease(from: Double, to: Double, _ value: Double) -> CGFloat {
+        let t = min(1, max(0, (value - from) / (to - from)))
+        return CGFloat(t * t * (3 - 2 * t))
     }
 
     private static let dim: CGFloat = 0.25
@@ -201,6 +207,142 @@ enum MenuBarRenderer {
         let image = NSImage(cgImage: cg, size: NSSize(width: w, height: h))
         image.isTemplate = false
         return image
+    }
+
+    /// A ring of total CPU. When an app burns unattended, `burn` has its level, as
+    /// `Burn.level` gives it, and its icon, and the icon takes the ring's place on flames
+    /// that grow and redden with the level. The image is as tall as the menu bar and the
+    /// icon is in its middle, level with the icons beside it, so the flames have the room
+    /// above it. Most icons are as dark as a dark bar, so a line in the color of the bar's
+    /// text follows the icon's outline.
+    static func appOnFire(fill: Double, burn: (level: Double, icon: NSImage)?, isDarkBar: Bool, height: CGFloat) -> NSImage {
+        let width: CGFloat = 18, size: CGFloat = 12, line: CGFloat = 0.5
+        guard let (ctx, w, h) = makeContext(w: width, h: height) else { return NSImage() }
+        let level = burn?.level ?? 0
+        // How much of the icon has come: none of it under 0.4, and all of it at a suspect.
+        let arrived = ease(from: 0.4, to: 1, level)
+        let tile = arrived > 0 ? burn.flatMap { Self.tile(of: $0.icon) } : nil
+        // Alone, the ring is a template, and the menu bar gives it its color.
+        let ink: CGFloat = tile == nil || isDarkBar ? 1 : 0
+        let middle = CGPoint(x: width / 2, y: height / 2)
+
+        if tile == nil || arrived < 1 {
+            ctx.saveGState()
+            ctx.setAlpha(tile == nil ? 1 : 1 - arrived)
+            ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+            ctx.setLineWidth(1.5)
+            ctx.setStrokeColor(CGColor(gray: ink, alpha: 0.32))
+            ctx.addArc(center: middle, radius: 5.6, startAngle: 0, endAngle: .pi * 2, clockwise: false)
+            ctx.strokePath()
+            if fill > 0.01 {
+                ctx.setStrokeColor(CGColor(gray: ink, alpha: bright))
+                ctx.setLineCap(.round)
+                let start = CGFloat.pi / 2
+                ctx.addArc(center: middle, radius: 5.6, startAngle: start, endAngle: start - CGFloat(min(1, fill)) * .pi * 2, clockwise: true)
+                ctx.strokePath()
+            }
+            ctx.setFillColor(CGColor(gray: ink, alpha: fill >= 0.15 ? bright : 0.5))
+            ctx.addEllipse(in: CGRect(x: middle.x - 1.8, y: middle.y - 1.8, width: 3.6, height: 3.6))
+            ctx.fillPath()
+            ctx.endTransparencyLayer()
+            ctx.restoreGState()
+        }
+        guard let tile else { return finish(ctx, w: w, h: h) }
+
+        ctx.setAlpha(arrived)
+        ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+        // The icon grows into its place as it comes.
+        let grow = 0.6 + 0.4 * arrived
+        ctx.translateBy(x: middle.x, y: middle.y)
+        ctx.scaleBy(x: grow, y: grow)
+        ctx.translateBy(x: -middle.x, y: -middle.y)
+
+        // The flames are three tongues behind the icon, the same on both sides of its middle.
+        // They are drawn with y counting down from the top, and the context counts up.
+        ctx.saveGState()
+        ctx.translateBy(x: 0, y: height)
+        ctx.scaleBy(x: 1, y: -1)
+        // The icon keeps its proportions: one that is not square is 12 points the long way.
+        let scale = size / CGFloat(max(tile.image.width, tile.image.height))
+        let across = CGFloat(tile.image.width) * scale, down = CGFloat(tile.image.height) * scale
+        let left = middle.x - across / 2, top = middle.y - down / 2
+        // They stop a little short of the top of the menu bar.
+        let reach = (0.25 + 0.75 * CGFloat(min(1, max(0, level / 2)))) * (top - 0.5) * 0.86
+        func point(_ part: CGFloat, _ up: CGFloat) -> CGPoint {
+            CGPoint(x: left + part * across, y: top - up)
+        }
+        let flames = CGMutablePath()
+        flames.move(to: CGPoint(x: left - 0.5, y: top + 3.7))
+        flames.addQuadCurve(to: point(0.16, 0.7 * reach), control: CGPoint(x: left - 0.5, y: top - 0.1 * reach))
+        flames.addQuadCurve(to: point(0.33, 0.3), control: point(0.25, 0.5))
+        flames.addQuadCurve(to: point(0.5, reach), control: point(0.4, 0.5 * reach))
+        flames.addQuadCurve(to: point(0.67, 0.3), control: point(0.6, 0.5 * reach))
+        flames.addQuadCurve(to: point(0.84, 0.7 * reach), control: point(0.75, 0.5))
+        flames.addQuadCurve(to: CGPoint(x: left + across + 0.5, y: top + 3.7), control: CGPoint(x: left + across + 0.5, y: top - 0.1 * reach))
+        flames.closeSubpath()
+        // Amber at a suspect, as severity 1 is on the other icons, and red at a culprit.
+        let red = ease(from: 1.2, to: 1.6, level)
+        ctx.setFillColor(CGColor(red: 0.82 + 0.08 * red, green: 0.62 - 0.40 * red, blue: 0.27 * red, alpha: 1))
+        ctx.addPath(flames)
+        ctx.fillPath()
+        let core = CGMutablePath()
+        core.move(to: point(0.37, -0.4))
+        core.addQuadCurve(to: point(0.5, 0.62 * reach), control: point(0.43, 0.25 * reach))
+        core.addQuadCurve(to: point(0.63, -0.4), control: point(0.57, 0.25 * reach))
+        core.closeSubpath()
+        ctx.setFillColor(CGColor(red: 1, green: 0.88, blue: 0.47, alpha: ease(from: 1.1, to: 1.8, level)))
+        ctx.addPath(core)
+        ctx.fillPath()
+        ctx.restoreGState()
+
+        let box = CGRect(x: left, y: top, width: across, height: down)
+        ctx.saveGState()
+        ctx.clip(to: box.insetBy(dx: -line, dy: -line), mask: tile.outline)
+        ctx.setFillColor(CGColor(gray: ink, alpha: 0.9))
+        ctx.fill(box.insetBy(dx: -line, dy: -line))
+        ctx.restoreGState()
+        ctx.interpolationQuality = .high
+        ctx.draw(tile.image, in: box)
+        ctx.endTransparencyLayer()
+        return finish(ctx, w: w, h: h, isTemplate: false)
+    }
+
+    /// An app's icon without the room and the shadow macOS leaves around it: the tile
+    /// itself, and its outline, to draw a line around it with.
+    private static func tile(of icon: NSImage) -> (image: CGImage, outline: CGImage)? {
+        let side = 96
+        guard let ctx = CGContext(
+            data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+        icon.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+        NSGraphicsContext.restoreGraphicsState()
+        guard let data = ctx.data else { return nil }
+        let pixels = data.bindMemory(to: UInt8.self, capacity: side * side * 4)
+
+        // The shadow is faint and the tile is not, so the tile is what is more than half there.
+        var solid = [UInt8](repeating: 0, count: side * side)
+        var minX = side, maxX = -1, minY = side, maxY = -1
+        for y in 0..<side {
+            for x in 0..<side {
+                let alpha = Int(pixels[(y * side + x) * 4 + 3])
+                solid[y * side + x] = UInt8(min(255, max(0, alpha * 6 - 765)))
+                guard alpha > 153 else { continue }
+                minX = min(minX, x); maxX = max(maxX, x)
+                minY = min(minY, y); maxY = max(maxY, y)
+            }
+        }
+        guard maxX >= minX, let whole = ctx.makeImage(), let provider = CGDataProvider(data: Data(solid) as CFData),
+              let mask = CGImage(
+                  width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: side,
+                  space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
+                  provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent
+              ) else { return nil }
+        let frame = CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)
+        guard let image = whole.cropping(to: frame), let outline = mask.cropping(to: frame) else { return nil }
+        return (image, outline)
     }
 
     // A: Pill Bar

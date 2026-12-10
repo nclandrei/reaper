@@ -4,7 +4,7 @@ import KeyboardShortcuts
 struct SettingsView: View {
     @ObservedObject var viewModel: SettingsViewModel
     @ObservedObject var updaterService: UpdaterService
-    @AppStorage("menuBarStyle") private var menuBarStyle: String = MenuBarStyle.dome.rawValue
+    @AppStorage("menuBarStyle") private var menuBarStyle: String = MenuBarStyle.appOnFire.rawValue
     @AppStorage(OrbitHoldEffect.storageKey) private var holdEffect = OrbitHoldEffect.standard.rawValue
     @AppStorage(OrbitReapEffect.storageKey) private var reapEffect = OrbitReapEffect.standard.rawValue
     @AppStorage(OrbitBubbleStyle.storageKey) private var bubbleStyle = OrbitBubbleStyle.standard.rawValue

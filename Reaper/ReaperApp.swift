@@ -26,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var domePanel: DomePanel?
     private var domeStaysOpen = false
 
-    @AppStorage("menuBarStyle") var menuBarStyleRaw: String = MenuBarStyle.dome.rawValue
+    @AppStorage("menuBarStyle") var menuBarStyleRaw: String = MenuBarStyle.appOnFire.rawValue
 
     private let settingsViewModel = SettingsViewModel()
 
@@ -265,6 +265,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let cpu: Double
         let sample: Int
         let showsCPU: Bool
+        /// A menu bar is dark or light by the picture behind it, which can change.
+        let isDarkBar: Bool
     }
 
     private var shownLabel: ShownLabel?
@@ -279,7 +281,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         // icon would be drawn again the same, and the menu bar would draw it again too.
         let label = ShownLabel(
             style: style, cpu: stats.totalCPU, sample: viewModel.sampleCount,
-            showsCPU: UserDefaults.standard.bool(forKey: WindowStyle.showsCPUKey)
+            showsCPU: UserDefaults.standard.bool(forKey: WindowStyle.showsCPUKey),
+            isDarkBar: button.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         )
         guard label != shownLabel else { return }
         shownLabel = label
@@ -292,6 +295,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         case .dome:
             let severity = viewModel.burns.values.map(\.severity.rawValue).max() ?? 0
             button.image = MenuBarRenderer.dome(fill: fill, severity: severity)
+        case .appOnFire:
+            button.image = MenuBarRenderer.appOnFire(
+                fill: fill, burn: viewModel.worstBurn, isDarkBar: label.isDarkBar, height: NSStatusBar.system.thickness
+            )
         case .pillBar:    button.image = MenuBarRenderer.pillBar(fill: fill)
         case .segments:   button.image = MenuBarRenderer.segments(fill: fill)
         case .thinLine:   button.image = MenuBarRenderer.thinLine(fill: fill)
@@ -304,7 +311,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
 
         // The skull shows no text, and the lamp only when asked. The others show CPU%.
-        if style == .skull || ((style == .lamp || style == .dome) && !UserDefaults.standard.bool(forKey: WindowStyle.showsCPUKey)) {
+        if style == .skull || ((style == .lamp || style == .dome || style == .appOnFire) && !label.showsCPU) {
             button.title = ""
         } else if style == .textOnly {
             button.title = "\(Int(stats.totalCPU))%"

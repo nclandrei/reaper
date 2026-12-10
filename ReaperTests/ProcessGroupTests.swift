@@ -129,4 +129,17 @@ final class ProcessGroupTests: XCTestCase {
         let group = ProcessGroup(id: 42, name: "Test", icon: nil, children: [], isApp: false)
         XCTAssertEqual(group.id, 42)
     }
+
+    // MARK: - shownIcon
+
+    func testShownIconIsTheGroupsOwnWhenItHasOne() {
+        let own = NSImage(size: NSSize(width: 8, height: 8))
+        let group = ProcessGroup(id: 1, name: "App", icon: own, children: [], isApp: true)
+        XCTAssertTrue(group.shownIcon === own)
+    }
+
+    func testShownIconOfAProcessWithNoAppIsTheOneMacOSGivesIt() {
+        let group = ProcessGroup(id: 1, name: "proc-1", icon: nil, children: [makeProcess()], isApp: false)
+        XCTAssertGreaterThan(group.shownIcon.size.width, 0)
+    }
 }

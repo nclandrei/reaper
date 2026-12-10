@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 struct ProcessGroup: Identifiable {
     let id: pid_t
@@ -29,5 +30,11 @@ struct ProcessGroup: Identifiable {
 
     var heatLevel: HeatLevel {
         HeatLevel.forProcess(cpu: totalCPU, memory: totalMemory)
+    }
+
+    /// The group's icon, or for a process that belongs to no app, the one macOS gives its file.
+    var shownIcon: NSImage {
+        icon ?? children.first?.path.map { NSWorkspace.shared.icon(forFile: $0) }
+            ?? NSWorkspace.shared.icon(for: .unixExecutable)
     }
 }

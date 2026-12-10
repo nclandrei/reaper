@@ -387,12 +387,16 @@ struct DomeSettings: View {
     let holdDuration: TimeInterval
     let relabel: () -> Void
     let close: () -> Void
-    @AppStorage("menuBarStyle") private var menuBarStyle = MenuBarStyle.dome.rawValue
+    @AppStorage("menuBarStyle") private var menuBarStyle = MenuBarStyle.appOnFire.rawValue
     @AppStorage(WindowStyle.showsCPUKey) private var showsCPU = false
     @State private var quitStart: Date?
 
     private static let intervals: [Double] = [1, 2, 3, 5]
-    /// The two icons to choose between, drawn once.
+    /// The icons to choose between, drawn once. App on Fire is shown as it is when an app
+    /// burns, with Reaper's own icon for the app.
+    private static let fireIcon = MenuBarRenderer.appOnFire(
+        fill: 0.3, burn: (2, NSApp.applicationIconImage), isDarkBar: true, height: 22
+    )
     private static let domeIcon = MenuBarRenderer.dome(fill: 0.3, severity: 0)
     private static let skullIcon = MenuBarRenderer.skull(fill: 0)
 
@@ -401,7 +405,11 @@ struct DomeSettings: View {
             VStack(spacing: 9) {
                 caption("Menu bar icon")
                 HStack(alignment: .top, spacing: 6) {
-                    icon(.dome, image: Self.domeIcon, isTemplate: true)
+                    icon(.appOnFire, image: Self.fireIcon, isTemplate: false)
+                    // The Dome was the icon before App on Fire, and stays for whoever has it.
+                    if menuBarStyle == MenuBarStyle.dome.rawValue {
+                        icon(.dome, image: Self.domeIcon, isTemplate: true)
+                    }
                     icon(.skull, image: Self.skullIcon, isTemplate: false)
                     LampControl(title: "CPU beside it", isOn: showsCPU, action: { showsCPU.toggle() }) {
                         Circle().fill(.white).frame(width: 5, height: 5)

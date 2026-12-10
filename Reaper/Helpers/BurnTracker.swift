@@ -57,6 +57,13 @@ struct Burn: Equatable {
     func level(progress: Double) -> Double {
         Self.level(cores: coresBefore + (cores - coresBefore) * min(1, max(0, progress)))
     }
+
+    /// The group that burns the most cores unattended, and its level. Two culprits have
+    /// the same level, so the cores decide between them.
+    static func worst(of burns: [pid_t: Burn]) -> (id: pid_t, level: Double)? {
+        burns.max { ($0.value.cores, $1.key) < ($1.value.cores, $0.key) }
+            .map { ($0.key, $0.value.level(progress: 1)) }
+    }
 }
 
 /// Follows which app is in front and what every group's CPU is, one sample at a time, and

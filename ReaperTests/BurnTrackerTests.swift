@@ -161,4 +161,23 @@ final class BurnTrackerTests: XCTestCase {
         XCTAssertEqual(burn.level(progress: 0.5), 1.5, accuracy: 0.001)
         XCTAssertEqual(burn.level(progress: 3), 2, accuracy: 0.001)
     }
+
+    // MARK: - Worst
+
+    func testWorstIsTheGroupThatBurnsTheMostCores() {
+        // Both are culprits, so their levels are the same, and the cores decide.
+        let worst = Burn.worst(of: [app: Burn(cores: 0.9), daemon: Burn(cores: 3), 300: Burn(cores: 0.2)])
+        XCTAssertEqual(worst?.id, daemon)
+        XCTAssertEqual(worst?.level ?? -1, 2, accuracy: 0.001)
+    }
+
+    func testWorstGivesTheLevelOfAGroupThatIsOnlyASuspect() {
+        let worst = Burn.worst(of: [app: Burn(cores: 0.1), daemon: Burn(cores: 0.3)])
+        XCTAssertEqual(worst?.id, daemon)
+        XCTAssertEqual(worst?.level ?? -1, 1, accuracy: 0.001)
+    }
+
+    func testWorstOfNoGroupsIsNothing() {
+        XCTAssertNil(Burn.worst(of: [:]))
+    }
 }

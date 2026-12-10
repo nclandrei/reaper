@@ -5,10 +5,11 @@ final class MenuBarStyleTests: XCTestCase {
 
     func testAllCasesExist() {
         let cases = MenuBarStyle.allCases
-        XCTAssertEqual(cases.count, 12)
+        XCTAssertEqual(cases.count, 13)
         XCTAssertTrue(cases.contains(.skull))
         XCTAssertTrue(cases.contains(.lamp))
         XCTAssertTrue(cases.contains(.dome))
+        XCTAssertTrue(cases.contains(.appOnFire))
         XCTAssertTrue(cases.contains(.pillBar))
         XCTAssertTrue(cases.contains(.segments))
         XCTAssertTrue(cases.contains(.thinLine))
@@ -24,6 +25,7 @@ final class MenuBarStyleTests: XCTestCase {
         XCTAssertEqual(MenuBarStyle.skull.rawValue, "Skull")
         XCTAssertEqual(MenuBarStyle.lamp.rawValue, "Lamp")
         XCTAssertEqual(MenuBarStyle.dome.rawValue, "Dome")
+        XCTAssertEqual(MenuBarStyle.appOnFire.rawValue, "App on Fire")
         XCTAssertEqual(MenuBarStyle.pillBar.rawValue, "Pill Bar")
         XCTAssertEqual(MenuBarStyle.segments.rawValue, "Segments")
         XCTAssertEqual(MenuBarStyle.thinLine.rawValue, "Thin Line")

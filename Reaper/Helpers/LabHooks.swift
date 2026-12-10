@@ -8,7 +8,9 @@ import SwiftUI
 /// - `kill -USR1 <pid>` plays a hover and a reap on the disposable process named by
 ///   `-labDemoTarget`, and `kill -USR2 <pid>` opens or closes Settings, so neither needs
 ///   the pointer.
-/// - `-labRenderIcons <file.png>` draws the Lamp menu bar icon large, in each of its states.
+/// - `-labRenderIcons <file.png>` draws the App on Fire menu bar icon large, in each of its states.
+/// - `-labBarShot <file.png>` writes what the menu bar item draws to the file every two
+///   seconds, for when a menu bar manager keeps the item itself off the screen.
 /// - Where the menu bar icon is on screen is written to `/tmp/<bundle id>.status`.
 @MainActor
 enum LabHooks {
@@ -99,6 +101,16 @@ enum LabHooks {
 
         if let path = defaults.string(forKey: "labRenderIcons") {
             renderIcons(to: path)
+        }
+        if let path = defaults.string(forKey: "labBarShot") {
+            Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
+                MainActor.assumeIsolated {
+                    guard let button = statusItem.button,
+                          let shot = button.bitmapImageRepForCachingDisplay(in: button.bounds) else { return }
+                    button.cacheDisplay(in: button.bounds, to: shot)
+                    try? shot.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                }
+            }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
             guard let frame = statusItem.button?.window?.frame, let screen = NSScreen.screens.first,
@@ -222,17 +234,16 @@ enum LabHooks {
         signals.append(source)
     }
 
-    /// The Lamp icon in its four states, on a dark menu bar and on a light one.
+    /// The App on Fire icon in each of its states, on a light menu bar and on a dark one,
+    /// with the icon of the app that is in front for the one that burns.
     private static func renderIcons(to path: String) {
-        let states: [(name: String, fill: Double, severity: Int)] = [
-            ("Calm", 0.06, 0), ("Working", 0.45, 0), ("An app warming up", 0.55, 1), ("An app burning", 0.8, 2),
+        let states: [(name: String, fill: Double, level: Double?)] = [
+            ("Calm", 0.06, nil), ("Working", 0.45, nil), ("An app warming up", 0.3, 0.7),
+            ("A suspect", 0.22, 1), ("A culprit", 0.31, 2),
         ]
-        let before = MenuBarRenderer.scale
-        MenuBarRenderer.scale = 12
-        let icons = states.map { MenuBarRenderer.lamp(fill: $0.fill, severity: $0.severity) }
-        MenuBarRenderer.scale = before
-
-        let cell = CGSize(width: 170, height: 110), points = CGSize(width: cell.width * 4, height: cell.height * 2)
+        let app = NSWorkspace.shared.frontmostApplication?.icon ?? NSApp.applicationIconImage ?? NSImage()
+        let cell = CGSize(width: 150, height: 120)
+        let points = CGSize(width: cell.width * CGFloat(states.count), height: cell.height * 2)
         guard let rep = NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: Int(points.width) * 2, pixelsHigh: Int(points.height) * 2,
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -242,16 +253,21 @@ enum LabHooks {
         guard let context = NSGraphicsContext(bitmapImageRep: rep) else { return }
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = context
-        let bars: [(ground: NSColor, ink: NSColor)] = [
-            (NSColor(white: 0.93, alpha: 1), NSColor(white: 0.1, alpha: 1)),
-            (NSColor(red: 0.11, green: 0.11, blue: 0.122, alpha: 1), .white),
+        let bars: [(ground: NSColor, ink: NSColor, isDark: Bool)] = [
+            (NSColor(white: 0.93, alpha: 1), NSColor(white: 0.1, alpha: 1), false),
+            (NSColor(red: 0.11, green: 0.11, blue: 0.122, alpha: 1), .white, true),
         ]
+        let before = MenuBarRenderer.scale
+        MenuBarRenderer.scale = 12
         for (row, bar) in bars.enumerated() {
             let y = CGFloat(row) * cell.height
             bar.ground.setFill()
             NSRect(x: 0, y: y, width: points.width, height: cell.height).fill()
-            for (column, icon) in icons.enumerated() {
-                let box = NSRect(x: CGFloat(column) * cell.width + (cell.width - 54) / 2, y: y + 38, width: 54, height: 54)
+            for (column, state) in states.enumerated() {
+                let icon = MenuBarRenderer.appOnFire(
+                    fill: state.fill, burn: state.level.map { ($0, app) }, isDarkBar: bar.isDark, height: 22
+                )
+                let box = NSRect(x: CGFloat(column) * cell.width + (cell.width - 54) / 2, y: y + 38, width: 54, height: 66)
                 let cg = context.cgContext
                 cg.beginTransparencyLayer(auxiliaryInfo: nil)
                 icon.draw(in: box)
@@ -261,13 +277,14 @@ enum LabHooks {
                     cg.fill(box)
                 }
                 cg.endTransparencyLayer()
-                let label = NSAttributedString(string: states[column].name, attributes: [
+                let label = NSAttributedString(string: state.name, attributes: [
                     .font: NSFont.systemFont(ofSize: 11, weight: .medium), .foregroundColor: bar.ink.withAlphaComponent(0.6),
                 ])
                 let size = label.size()
                 label.draw(at: NSPoint(x: CGFloat(column) * cell.width + (cell.width - size.width) / 2, y: y + 14))
             }
         }
+        MenuBarRenderer.scale = before
         NSGraphicsContext.restoreGraphicsState()
         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
     }

@@ -203,9 +203,11 @@ final class OrbitEngine {
     /// hovers around the limit does not flash its name on and off.
     private static let nameAppears: CGFloat = 62
     private static let nameGoes: CGFloat = 56
-    /// As the panel opens, each ball pops in this long after the one before it.
+    /// As the panel opens, each ball pops in this long after the one before it, and the
+    /// last of them no later than `bloomSpread`: a full field opens as quickly as a sparse one.
     private static let bloomTime: TimeInterval = 0.3
     private static let bloomStagger: CGFloat = 0.035
+    private static let bloomSpread: CGFloat = 0.14
     /// How quickly a ball answers the pointer and the search.
     private static let response: TimeInterval = 0.07
     private static let heatFade: TimeInterval = 0.4
@@ -322,6 +324,7 @@ final class OrbitEngine {
         let middle = dome?.fieldCenter ?? CGPoint(x: size.width / 2, y: size.height / 2)
         let cx = middle.x, cy = middle.y
         var dimmed: Set<pid_t> = []
+        let stagger = min(Self.bloomStagger, Self.bloomSpread / CGFloat(max(1, members.count - 1)))
 
         for (index, group) in members.enumerated() {
             let target = max(13, wanted[index] * fit)
@@ -369,7 +372,7 @@ final class OrbitEngine {
                 ball.dwell = 0
                 ball.know = 0
                 // The heaviest pops in first and the rest follow it outward.
-                ball.bloom = -CGFloat(index) * Self.bloomStagger
+                ball.bloom = -CGFloat(index) * stagger
             }
             balls[group.id] = ball
             snapshots[group.id] = group
@@ -377,10 +380,17 @@ final class OrbitEngine {
         }
 
         if cold {
-            // The last of the steps cool the pack down, so it opens already at rest.
+            // The last of the steps cool the pack down, so it opens already at rest. The
+            // balls are taken out of the dictionary once for all the steps, not at every one:
+            // this runs in the first frame the panel draws.
+            let ids = balls.keys.sorted()
+            var list = ids.compactMap { balls[$0] }
             for step in 0..<600 {
                 heat = min(1, CGFloat(600 - step) / 180)
-                integrate(dt: 1, size: size)
+                relax(&list, dt: 1, size: size)
+            }
+            for (index, id) in ids.enumerated() {
+                balls[id] = list[index]
             }
             heat = 0
             isPacked = true
@@ -644,7 +654,17 @@ final class OrbitEngine {
         guard dt > 0 else { return false }
         let ids = balls.keys.sorted()
         var list = ids.compactMap { balls[$0] }
-        let before = list
+        let isStill = relax(&list, dt: dt, size: size, obstacles: obstacles)
+        for (index, id) in ids.enumerated() {
+            balls[id] = list[index]
+        }
+        return isStill
+    }
+
+    /// `integrate` on the balls in `list`, in the order of their ids.
+    @discardableResult
+    private func relax(_ list: inout [Ball], dt: CGFloat, size: CGSize, obstacles: [Obstacle] = []) -> Bool {
+        let before = list.map { CGPoint(x: $0.x, y: $0.y) }
         let middle = dome?.fieldCenter ?? CGPoint(x: size.width / 2, y: size.height / 2)
         let cx = middle.x, cy = middle.y
 
@@ -655,19 +675,24 @@ final class OrbitEngine {
             list[i].x += list[i].vx * dt
             list[i].y += list[i].vy * dt
         }
+        // Sizes do not change during the passes. Read once, they are not worked out again for every pair.
+        let sizes = list.map(\.size), marks = list.map(\.mark)
         // A few passes, so a small hot ball is not left buried under its big neighbours.
         for _ in 0..<4 {
             for i in list.indices {
                 for j in list.indices where j > i {
                     let dx = list[j].x - list[i].x, dy = list[j].y - list[i].y
-                    let distance = max(0.01, hypot(dx, dy))
                     // A marked bubble keeps its neighbours further off, so its brackets rest
                     // in open space and do not reach a neighbour's body or name.
-                    let moat = Self.moat * max(list[i].mark, list[j].mark)
-                    let overlap = list[i].size + list[j].size + Self.gap + moat - distance
+                    let moat = Self.moat * max(marks[i], marks[j])
+                    let reach = sizes[i] + sizes[j] + Self.gap + moat
+                    // Most pairs are apart, and are told so without a square root.
+                    guard dx * dx + dy * dy < reach * reach else { continue }
+                    let distance = max(0.01, hypot(dx, dy))
+                    let overlap = reach - distance
                     guard overlap > 0 else { continue }
                     // The smaller ball gives way more.
-                    let ri = list[i].size * list[i].size, rj = list[j].size * list[j].size
+                    let ri = sizes[i] * sizes[i], rj = sizes[j] * sizes[j]
                     let share = rj / max(ri + rj, 0.01)
                     let nx = dx / distance, ny = dy / distance
                     list[i].x -= nx * overlap * share * 0.6
@@ -699,9 +724,6 @@ final class OrbitEngine {
             }
             list[i].vx = (list[i].x - before[i].x) / dt * keep
             list[i].vy = (list[i].y - before[i].y) / dt * keep
-        }
-        for (index, id) in ids.enumerated() {
-            balls[id] = list[index]
         }
         isDrifting = list.allSatisfy { hypot($0.vx, $0.vy) <= Self.drift && abs($0.target - $0.radius) <= 0.5 && $0.scale >= 1 }
         return list.allSatisfy { hypot($0.vx, $0.vy) <= Self.creep && abs($0.target - $0.radius) <= 0.05 && $0.scale >= 1 }

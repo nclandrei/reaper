@@ -37,22 +37,21 @@ Download the latest `.dmg` from [Releases](https://github.com/nclandrei/reaper/r
 
 ## Build from Source
 
-Requires [XcodeGen](https://github.com/yonaskolb/XcodeGen) and Xcode 15+.
+Requires macOS 14+ and the Command Line Tools (Swift 5.9+); Xcode is not needed.
 
 ```bash
-brew install xcodegen
 cd reaper
-xcodegen generate
-xcodebuild build \
-  -project Reaper.xcodeproj \
-  -scheme Reaper \
-  -configuration Release
+Scripts/build.sh            # builds build/Reaper.app
+Scripts/build.sh --install  # also replaces /Applications/Reaper.app and opens it
 ```
 
-The built app will be in `DerivedData`. To run directly:
+The script builds with SwiftPM and signs the app ad hoc. A local build has no update feed, so Sparkle never replaces it with a release. KeyboardShortcuts declares SwiftUI `#Preview` blocks, whose macro plugin ships only with Xcode, so the script builds an edited copy of it without them in the ignored `Packages/` directory.
+
+CI and releases build the Xcode project instead, which needs [XcodeGen](https://github.com/yonaskolb/XcodeGen) and Xcode 15+:
 
 ```bash
-open DerivedData/Reaper/Build/Products/Release/Reaper.app
+xcodegen generate
+xcodebuild build -project Reaper.xcodeproj -scheme Reaper -configuration Release
 ```
 
 ## Architecture

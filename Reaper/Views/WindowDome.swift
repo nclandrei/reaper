@@ -392,14 +392,17 @@ struct DomeSettings: View {
     @State private var quitStart: Date?
 
     private static let intervals: [Double] = [1, 2, 3, 5]
+    /// The two icons to choose between, drawn once.
+    private static let domeIcon = MenuBarRenderer.dome(fill: 0.3, severity: 0)
+    private static let skullIcon = MenuBarRenderer.skull(fill: 0)
 
     var body: some View {
         VStack(spacing: 20) {
             VStack(spacing: 9) {
                 caption("Menu bar icon")
                 HStack(alignment: .top, spacing: 6) {
-                    icon(.dome, image: MenuBarRenderer.dome(fill: 0.3, severity: 0), isTemplate: true)
-                    icon(.skull, image: MenuBarRenderer.skull(fill: 0), isTemplate: false)
+                    icon(.dome, image: Self.domeIcon, isTemplate: true)
+                    icon(.skull, image: Self.skullIcon, isTemplate: false)
                     LampControl(title: "CPU beside it", isOn: showsCPU, action: { showsCPU.toggle() }) {
                         Circle().fill(.white).frame(width: 5, height: 5)
                     }

@@ -22,6 +22,13 @@ enum LabHooks {
     /// Notes that the field is drawing a frame. `kill -INFO <pid>` writes the times of the
     /// frames since the last one, in seconds, to the file `-labFrameLog` names.
     static func frame() {
+        if let start = toggledAt {
+            let now = CACurrentMediaTime()
+            if toggleFrames.isEmpty {
+                benchmark(String(format: "%@ first-frame %.1f ms", toggleKind, (now - start) * 1000))
+            }
+            toggleFrames.append(now)
+        }
         guard isLogging else { return }
         frames.append(CACurrentMediaTime())
         if frames.count > 20000 { frames.removeFirst(10000) }
@@ -57,6 +64,32 @@ enum LabHooks {
             }
         }
 
+        if defaults.string(forKey: "labBench") != nil, let bundle = Bundle.main.bundleIdentifier {
+            // `<bundle id>.benchToggle` clicks the menu bar icon, as a person would.
+            DistributedNotificationCenter.default().addObserver(
+                forName: Notification.Name(bundle + ".benchToggle"), object: nil, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated { toggle(statusItem) }
+            }
+            // `<bundle id>.benchWatch`, with a name, counts the frames of whatever happens next.
+            DistributedNotificationCenter.default().addObserver(
+                forName: Notification.Name(bundle + ".benchWatch"), object: nil, queue: .main
+            ) { note in
+                MainActor.assumeIsolated { measure(note.object as? String ?? "watch", for: 4) {} }
+            }
+            // `<bundle id>.benchSettings` opens or closes the Dome's Settings.
+            DistributedNotificationCenter.default().addObserver(
+                forName: Notification.Name(bundle + ".benchSettings"), object: nil, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated {
+                    settingsOpen.toggle()
+                    measure(settingsOpen ? "settings-open" : "settings-close") {
+                        NotificationCenter.default.post(name: .labSettings, object: nil)
+                    }
+                }
+            }
+        }
+
         on(SIGUSR1) {
             NotificationCenter.default.post(name: .labDemo, object: defaults.string(forKey: "labDemoTarget"))
         }
@@ -72,6 +105,112 @@ enum LabHooks {
                   let bundle = Bundle.main.bundleIdentifier else { return }
             let line = "\(Int(frame.minX)) \(Int(screen.frame.maxY - frame.maxY)) \(Int(frame.width)) \(Int(frame.height))\n"
             try? line.write(toFile: "/tmp/\(bundle).status", atomically: true, encoding: .utf8)
+        }
+    }
+
+    // MARK: - Benchmark
+
+    /// The open or close under way, when it was asked for, and the frames the field drew since.
+    private static var toggledAt: Double?
+    private static var toggleKind = ""
+    private static var toggleFrames: [Double] = []
+    private static var settingsOpen = false
+
+    /// Appends a line to the file `-labBench` names.
+    static func benchmark(_ line: String) {
+        guard let path = UserDefaults.standard.string(forKey: "labBench") else { return }
+        let data = Data((line + "\n").utf8)
+        if let handle = FileHandle(forWritingAtPath: path) {
+            handle.seekToEndOfFile()
+            handle.write(data)
+            handle.closeFile()
+        } else {
+            FileManager.default.createFile(atPath: path, contents: data)
+        }
+    }
+
+    /// Seconds since the process started, for the launch lines.
+    static func sinceProcessStart() -> Double {
+        var info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0 else { return -1 }
+        let start = info.kp_proc.p_un.__p_starttime
+        return Date().timeIntervalSince1970 - (Double(start.tv_sec) + Double(start.tv_usec) / 1e6)
+    }
+
+    /// Opens or closes the panel from its menu bar icon, as a click does.
+    private static func toggle(_ statusItem: NSStatusItem) {
+        let isOpen = NSApp.windows.contains { $0 is DomePanel && $0.isVisible }
+        measure(isOpen ? "close" : "open") {
+            // The button's action, as a click sends it. `performClick` would first hold the
+            // button highlighted for a tenth of a second.
+            if let button = statusItem.button { NSApp.sendAction(button.action!, to: button.target, from: button) }
+        }
+    }
+
+    /// Does `action` and writes how long it held the main thread, how long until what it
+    /// changed was on screen, how many frames the display missed over the next `seconds`, and,
+    /// for an open, how the field drew its opening.
+    private static func measure(_ kind: String, for seconds: Double = 1.5, _ action: () -> Void) {
+        let start = CACurrentMediaTime()
+        toggledAt = start
+        toggleKind = kind
+        toggleFrames = []
+        ticks = []
+        if link == nil, let screen = NSScreen.main {
+            let made = screen.displayLink(target: Ticker.shared, selector: #selector(Ticker.tick))
+            made.add(to: .main, forMode: .common)
+            link = made
+        }
+        link?.isPaused = false
+        action()
+        benchmark(String(format: "%@ handler %.1f ms", kind, (CACurrentMediaTime() - start) * 1000))
+        // Once this pass of the run loop has committed what changed, after Core Animation's own
+        // observer, it is on its way to the screen.
+        let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, false, CFIndex.max) { _, _ in
+            MainActor.assumeIsolated {
+                benchmark(String(format: "%@ committed %.1f ms", kind, (CACurrentMediaTime() - start) * 1000))
+            }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+            guard toggledAt == start else { return }
+            link?.isPaused = true
+            // A frame the display showed is a tick of the display link. A late tick is the
+            // main thread holding the frames after it.
+            let gaps = zip(ticks, ticks.dropFirst()).map { $1 - $0 }
+            let sorted = gaps.sorted(), frame = sorted.isEmpty ? 1.0 / 60 : sorted[sorted.count / 2]
+            let missed = gaps.reduce(0) { $0 + max(0, Int(($1 / frame).rounded()) - 1) }
+            let worst = gaps.indices.max { gaps[$0] < gaps[$1] }
+            benchmark(String(
+                format: "%@ display missed %d of %d frames | longest stall %.1f ms, ending %.0f ms in",
+                kind, missed, Int((CACurrentMediaTime() - start) / frame), (gaps.max() ?? 0) * 1000,
+                worst.map { (ticks[$0 + 1] - start) * 1000 } ?? 0
+            ))
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(3, seconds)) {
+            guard toggledAt == start else { return }
+            defer { toggledAt = nil }
+            guard kind == "open" else { return }
+            // The opening runs until the field first comes to rest.
+            var times = toggleFrames
+            if let rest = times.indices.dropLast().first(where: { times[$0 + 1] - times[$0] >= 0.25 }) {
+                times = Array(times[...rest])
+            }
+            benchmark(String(
+                format: "%@ field frames %d | animating for %.0f ms",
+                kind, times.count, ((times.last ?? start) - start) * 1000
+            ))
+        }
+    }
+
+    private static var ticks: [Double] = []
+    private static var link: CADisplayLink?
+
+    private final class Ticker: NSObject {
+        static let shared = Ticker()
+        @objc func tick(_ link: CADisplayLink) {
+            MainActor.assumeIsolated { LabHooks.ticks.append(CACurrentMediaTime()) }
         }
     }
 

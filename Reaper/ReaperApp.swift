@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let settingsViewModel = SettingsViewModel()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        LabHooks.benchmark(String(format: "launch did-finish-launching %.1f ms", LabHooks.sinceProcessStart() * 1000))
         // Enable launch at login on first install
         settingsViewModel.enableLaunchAtLoginOnFirstLaunch()
 
@@ -118,6 +119,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 self?.togglePopover()
             }
         }
+        if domePanel != nil, !domeStaysOpen {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.prewarmDome() }
+        }
+        LabHooks.benchmark(String(format: "launch ready %.1f ms", LabHooks.sinceProcessStart() * 1000))
+        // The first pass of the run loop after launching, when the menu bar icon is on screen.
+        DispatchQueue.main.async {
+            LabHooks.benchmark(String(format: "launch idle %.1f ms", LabHooks.sinceProcessStart() * 1000))
+        }
     }
 
     /// Whether the stored choices show the Dome window, which is not a popover.
@@ -164,14 +173,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             // Closed, it draws nothing.
             viewModel.isPanelHidden = true
             // A preview that is tried as the installed app is, under its menu bar icon.
-            if UserDefaults.standard.string(forKey: "labFrameLog") != nil {
+            if UserDefaults.standard.string(forKey: "labFrameLog") != nil || UserDefaults.standard.string(forKey: "labBench") != nil {
                 LabHooks.install(in: nil, statusItem: statusItem)
             }
         }
     }
 
+    /// Draws the closed Dome once, out of sight, soon after launch. The first frame a window
+    /// draws costs several times what the ones after it do, and that is better spent now
+    /// than when the menu bar icon is clicked.
+    private func prewarmDome() {
+        guard let domePanel, !domePanel.isVisible else { return }
+        domePanel.alphaValue = 0
+        domePanel.ignoresMouseEvents = true
+        viewModel.isPanelHidden = false
+        domePanel.orderFrontRegardless()
+        // A window nobody can see is not drawn unless it is asked to be.
+        domePanel.contentView?.layoutSubtreeIfNeeded()
+        domePanel.displayIfNeeded()
+        // Long enough for the field to draw its first few frames.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            guard let self, let domePanel = self.domePanel, domePanel.alphaValue == 0 else { return }
+            domePanel.orderOut(nil)
+            self.restoreDome()
+            self.viewModel.isPanelHidden = true
+        }
+    }
+
+    /// Visible and taking clicks again, as a window that was drawn out of sight was not.
+    private func restoreDome() {
+        domePanel?.alphaValue = 1
+        domePanel?.ignoresMouseEvents = false
+    }
+
     private func openDome() {
         guard let domePanel else { return }
+        restoreDome()
         // Under the menu bar icon it grew from, and inside the screen.
         if !domeStaysOpen, let bar = statusItem.button?.window, let screen = bar.screen ?? NSScreen.main {
             let size = domePanel.frame.size, area = screen.visibleFrame
@@ -192,7 +229,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     @objc func togglePopover() {
         guard let button = statusItem.button else { return }
         if let domePanel {
-            if domePanel.isVisible { closeDome() } else { openDome() }
+            // While it is being drawn out of sight it is not open.
+            if domePanel.isVisible, domePanel.alphaValue > 0 { closeDome() } else { openDome() }
         } else if let panelWindow {
             if panelWindow.isVisible {
                 panelWindow.orderOut(nil)
@@ -221,12 +259,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         viewModel.isPanelHidden = true
     }
 
+    /// What the menu bar icon was last drawn for.
+    private struct ShownLabel: Equatable {
+        let style: MenuBarStyle
+        let cpu: Double
+        let sample: Int
+        let showsCPU: Bool
+    }
+
+    private var shownLabel: ShownLabel?
+
     private func updateLabel() {
         guard let button = statusItem.button else { return }
 
         let style = MenuBarStyle(rawValue: menuBarStyleRaw) ?? .skull
         let stats = viewModel.systemStats
         let fill = min(1, max(0, stats.totalCPU / 100.0))
+        // The timer ticks every second and a sample comes every few. Between samples the
+        // icon would be drawn again the same, and the menu bar would draw it again too.
+        let label = ShownLabel(
+            style: style, cpu: stats.totalCPU, sample: viewModel.sampleCount,
+            showsCPU: UserDefaults.standard.bool(forKey: WindowStyle.showsCPUKey)
+        )
+        guard label != shownLabel else { return }
+        shownLabel = label
 
         switch style {
         case .skull:      button.image = MenuBarRenderer.skull(fill: fill)

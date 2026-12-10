@@ -345,13 +345,16 @@ struct OrbitPanelView: View {
                     let heavy = heavyGroups
                     let coaching: CGFloat = guide == nil ? 0 : engine.coach
                     let coached: pid_t? = coaching > 0.02 ? coachedBubble(among: items, culprit: guide?.marked) : nil
+                    // The burn is sampled on the refresh tick, so its color glides from one
+                    // sample to the next. The interval is a stored setting, read once a frame.
+                    let glide = now.timeIntervalSince(viewModel.lastSample) / max(0.1, viewModel.refreshInterval)
                     let looks: [OrbitBubblePainter.Look] = style == .today ? [] : items.map { item in
                         let isHeld = item.id == whole
                         return look(
                             for: item, pose: isHeld ? pose : .init(), charge: isHeld ? charge : 0, helperCharge: item.id == active ? charge : 0,
                             isHeavy: heavy.contains(item.id),
                             coach: item.id == coached ? coaching : 0, hush: coached == nil || item.id == coached ? 0 : coaching,
-                            now: now
+                            glide: glide, now: now
                         )
                     }
                     let _ = remember(looks, of: items, held: whole, pose: pose, aside: aside, style: style)
@@ -655,12 +658,10 @@ struct OrbitPanelView: View {
     /// What the canvas needs to draw one bubble in a style on this frame.
     private func look(
         for item: OrbitEngine.Item, pose: OrbitHoldEffect.Pose, charge: Double, helperCharge: Double, isHeavy: Bool,
-        coach: CGFloat, hush: CGFloat, now: Date
+        coach: CGFloat, hush: CGFloat, glide: Double, now: Date
     ) -> OrbitBubblePainter.Look {
         let group = item.group, ball = item.ball
         let burn = viewModel.burns[group.id] ?? Burn()
-        // The burn is sampled on the refresh tick, so its color glides from one sample to the next.
-        let glide = now.timeIntervalSince(viewModel.lastSample) / max(0.1, viewModel.refreshInterval)
         let bloom = reduceMotion ? 1 : Self.bloomScale(ball.bloom)
         let moon = moon(under: pointer, of: group.id)
         let heldHelper = hold?.id == group.id ? hold?.helper : letGo?.id == group.id ? letGo?.helper : nil
@@ -711,10 +712,20 @@ struct OrbitPanelView: View {
             OrbitBubblePainter.draw(style, look, in: &context)
             return
         }
+        // A bubble that is only popping in is faded for a few frames, and every bubble pops
+        // in at once as the panel opens. A layer for each would cost the opening its first
+        // frames, and nobody sees its parts show through each other for that long.
+        if color >= 0.999, ball.dim < 0.001, aside == 0, look.hush == 0 {
+            var faded = context
+            faded.opacity = opacity
+            OrbitBubblePainter.draw(style, look, in: &faded)
+            return
+        }
         // Faded as one piece, so its layers do not show through each other.
         var faded = context
         faded.opacity = opacity
-        faded.addFilter(.saturation(color))
+        // A bubble that is only faded, as one is under the first-run labels, keeps its color.
+        if color < 0.999 { faded.addFilter(.saturation(color)) }
         faded.drawLayer { layer in
             OrbitBubblePainter.draw(style, look, in: &layer)
         }
@@ -770,7 +781,9 @@ struct OrbitPanelView: View {
 
     /// The helper whose moon is under `point`, when this bubble's fan of moons is open.
     private func moon(under point: CGPoint?, of id: pid_t) -> pid_t? {
-        guard bubbleStyle == .moons, let point, let look = frame.looks[id], look.near > 0.4 else { return nil }
+        // The pointer first: it is nil for the other styles, and reading the style is a
+        // lookup in the stored settings, here once for each bubble on every frame.
+        guard let point, bubbleStyle == .moons, let look = frame.looks[id], look.near > 0.4 else { return nil }
         return OrbitBubblePainter.moons(for: look).moons
             .first { hypot(point.x - $0.center.x, point.y - $0.center.y) <= $0.radius + 3 }?
             .helper.pid

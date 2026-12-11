@@ -230,19 +230,20 @@ enum MenuBarRenderer {
             ctx.saveGState()
             ctx.setAlpha(tile == nil ? 1 : 1 - arrived)
             ctx.beginTransparencyLayer(auxiliaryInfo: nil)
-            ctx.setLineWidth(1.5)
-            ctx.setStrokeColor(CGColor(gray: ink, alpha: 0.32))
-            ctx.addArc(center: middle, radius: 5.6, startAngle: 0, endAngle: .pi * 2, clockwise: false)
+            // As wide as the slot allows, and bright enough to find at rest.
+            ctx.setLineWidth(1.8)
+            ctx.setStrokeColor(CGColor(gray: ink, alpha: 0.5))
+            ctx.addArc(center: middle, radius: 7.1, startAngle: 0, endAngle: .pi * 2, clockwise: false)
             ctx.strokePath()
             if fill > 0.01 {
                 ctx.setStrokeColor(CGColor(gray: ink, alpha: bright))
                 ctx.setLineCap(.round)
                 let start = CGFloat.pi / 2
-                ctx.addArc(center: middle, radius: 5.6, startAngle: start, endAngle: start - CGFloat(min(1, fill)) * .pi * 2, clockwise: true)
+                ctx.addArc(center: middle, radius: 7.1, startAngle: start, endAngle: start - CGFloat(min(1, fill)) * .pi * 2, clockwise: true)
                 ctx.strokePath()
             }
-            ctx.setFillColor(CGColor(gray: ink, alpha: fill >= 0.15 ? bright : 0.5))
-            ctx.addEllipse(in: CGRect(x: middle.x - 1.8, y: middle.y - 1.8, width: 3.6, height: 3.6))
+            ctx.setFillColor(CGColor(gray: ink, alpha: fill >= 0.15 ? bright : 0.85))
+            ctx.addEllipse(in: CGRect(x: middle.x - 2.3, y: middle.y - 2.3, width: 4.6, height: 4.6))
             ctx.fillPath()
             ctx.endTransparencyLayer()
             ctx.restoreGState()

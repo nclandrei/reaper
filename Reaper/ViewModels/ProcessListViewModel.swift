@@ -255,38 +255,13 @@ final class ProcessListViewModel: ObservableObject {
 
     // MARK: - Name Resolution
 
-    /// Maps version-like or cryptic process names to friendly names using the path
-    private static let pathNameMap: [(pattern: String, name: String)] = [
-        ("claude", "Claude Code"),
-        ("cursor", "Cursor"),
-        ("copilot", "Copilot"),
-        ("windsurf", "Windsurf"),
-        ("docker", "Docker"),
-        ("postgres", "PostgreSQL"),
-        ("mysql", "MySQL"),
-        ("redis", "Redis"),
-        ("nginx", "nginx"),
-        ("node", "Node.js"),
-        ("python", "Python"),
-        ("ruby", "Ruby"),
-    ]
-
+    /// A process's name, or the name of the app it belongs to when its own name says nothing,
+    /// such as a version number ("2.1.58") or a few lowercase letters.
     private static func friendlyName(for process: ProcessInfo) -> String {
         let name = process.name
-
-        // If name looks like a version number (e.g. "2.1.58") or is very short/cryptic, try path
         let looksLikeVersion = name.range(of: #"^\d+[\.\d]*$"#, options: .regularExpression) != nil
         let isCryptic = name.count <= 3 && !name.contains(where: { $0.isUppercase })
-
-        if looksLikeVersion || isCryptic, let path = process.path {
-            let lowPath = path.lowercased()
-            for (pattern, friendlyName) in pathNameMap {
-                if lowPath.contains(pattern) {
-                    return friendlyName
-                }
-            }
-        }
-
+        if looksLikeVersion || isCryptic, let owner = process.owner { return owner }
         return name
     }
 

@@ -11,8 +11,8 @@ final class ProcessMonitor {
     /// The app each process that is not one belongs to, by its pid and name, as the path of
     /// the app's bundle: VS Code for its language servers, Docker for its daemons.
     private var owners: [pid_t: (name: String, bundle: String?)] = [:]
-    /// Each owning app's icon, by the path of its bundle. Many processes share one.
-    private var bundleIcons: [String: NSImage?] = [:]
+    /// Each owning app's name and icon, by the path of its bundle. Many processes share one.
+    private var bundles: [String: (name: String, icon: NSImage?)] = [:]
     private let machTimeToNanos: Double = {
         var info = mach_timebase_info_data_t()
         mach_timebase_info(&info)
@@ -51,6 +51,7 @@ final class ProcessMonitor {
             let app = appsByPID[raw.pid]
             let isApp = app?.activationPolicy == .regular
             var icon: NSImage?
+            var owner: String?
             if let app {
                 if let known = icons[raw.pid], known.bundle == app.bundleIdentifier, known.icon != nil {
                     icon = known.icon
@@ -67,12 +68,12 @@ final class ProcessMonitor {
                     owners[raw.pid] = (raw.name, bundle)
                 }
                 if let bundle {
-                    if let known = bundleIcons[bundle] {
-                        icon = known
-                    } else {
-                        icon = Self.rasterized(NSWorkspace.shared.icon(forFile: bundle))
-                        bundleIcons[bundle] = icon
-                    }
+                    let known = bundles[bundle] ?? (
+                        URL(fileURLWithPath: bundle).deletingPathExtension().lastPathComponent,
+                        Self.rasterized(NSWorkspace.shared.icon(forFile: bundle))
+                    )
+                    bundles[bundle] = known
+                    (owner, icon) = (known.name, known.icon)
                 }
             }
 
@@ -95,7 +96,8 @@ final class ProcessMonitor {
                 isApp: isApp,
                 parentPID: raw.parentPID,
                 bundleIdentifier: app?.bundleIdentifier,
-                path: processPath
+                path: processPath,
+                owner: owner
             ))
         }
 

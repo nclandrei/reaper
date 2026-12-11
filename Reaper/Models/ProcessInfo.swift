@@ -10,6 +10,8 @@ struct ProcessInfo: Identifiable {
     let parentPID: pid_t
     let bundleIdentifier: String?
     let path: String?
+    /// For a process that is not an app, the name of the app it belongs to.
+    var owner: String? = nil
 
     var id: pid_t { pid }
 

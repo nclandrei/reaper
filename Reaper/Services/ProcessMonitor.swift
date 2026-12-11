@@ -8,6 +8,11 @@ final class ProcessMonitor {
     private var paths: [pid_t: (name: String, path: String?)] = [:]
     /// Each app's icon, by its pid and bundle. Loading one is slow, and it does not change.
     private var icons: [pid_t: (bundle: String?, icon: NSImage?)] = [:]
+    /// The app each process that is not one belongs to, by its pid and name, as the path of
+    /// the app's bundle: VS Code for its language servers, Docker for its daemons.
+    private var owners: [pid_t: (name: String, bundle: String?)] = [:]
+    /// Each owning app's icon, by the path of its bundle. Many processes share one.
+    private var bundleIcons: [String: NSImage?] = [:]
     private let machTimeToNanos: Double = {
         var info = mach_timebase_info_data_t()
         mach_timebase_info(&info)
@@ -24,6 +29,7 @@ final class ProcessMonitor {
             uniquingKeysWith: { first, _ in first }
         )
 
+        let parents = Dictionary(rawProcs.map { ($0.pid, $0.parentPID) }, uniquingKeysWith: { first, _ in first })
         var result: [ProcessInfo] = []
 
         for raw in rawProcs {
@@ -51,6 +57,22 @@ final class ProcessMonitor {
                 } else {
                     icon = Self.rasterized(app.icon)
                     icons[raw.pid] = (app.bundleIdentifier, icon)
+                }
+            } else {
+                let bundle: String?
+                if let known = owners[raw.pid], known.name == raw.name {
+                    bundle = known.bundle
+                } else {
+                    bundle = Self.owningBundle(of: raw.pid, parents: parents)
+                    owners[raw.pid] = (raw.name, bundle)
+                }
+                if let bundle {
+                    if let known = bundleIcons[bundle] {
+                        icon = known
+                    } else {
+                        icon = Self.rasterized(NSWorkspace.shared.icon(forFile: bundle))
+                        bundleIcons[bundle] = icon
+                    }
                 }
             }
 
@@ -81,11 +103,45 @@ final class ProcessMonitor {
         previousSamples = previousSamples.filter { activePIDs.contains($0.key) }
         paths = paths.filter { activePIDs.contains($0.key) }
         icons = icons.filter { activePIDs.contains($0.key) }
+        owners = owners.filter { activePIDs.contains($0.key) }
 
         return result
     }
 
     // MARK: - Private
+
+    /// The bundle of the app a process belongs to: the app its executable is inside, or else
+    /// the one macOS holds responsible for it, or else the nearest of its parents in an app.
+    /// macOS keeps a process's responsible app when it leaves its parent, so a daemon an app
+    /// starts and lets go, such as VS Code's VBCSCompiler, still leads back to the app.
+    private static func owningBundle(of pid: pid_t, parents: [pid_t: pid_t]) -> String? {
+        var candidates = [pid]
+        if let responsible = responsiblePID?(pid), responsible > 0 { candidates.append(responsible) }
+        var current = parents[pid] ?? 0
+        while current > 1 && !candidates.contains(current) {
+            candidates.append(current)
+            current = parents[current] ?? 0
+        }
+        return candidates.lazy.compactMap(appBundle(of:)).first
+    }
+
+    /// The outermost app bundle holding a process's executable, so a helper app nested in
+    /// another app, such as Code Helper inside Visual Studio Code, leads to the outer one.
+    private static func appBundle(of pid: pid_t) -> String? {
+        var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
+        let path = String(cString: buffer)
+        guard let end = path.range(of: ".app/") else { return nil }
+        return String(path[..<end.lowerBound]) + ".app"
+    }
+
+    /// The pid of the process macOS holds responsible for another, as Activity Monitor shows
+    /// it. The function is not public, so it is looked up, and nil where it is missing.
+    private static let responsiblePID: (@convention(c) (pid_t) -> pid_t)? = {
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid")
+        else { return nil }
+        return unsafeBitCast(symbol, to: (@convention(c) (pid_t) -> pid_t).self)
+    }()
 
     /// An app's icon drawn once, here off the main thread, into a bitmap as big as the panel
     /// ever shows it. The icon as it comes asks the icon service for a picture each time it

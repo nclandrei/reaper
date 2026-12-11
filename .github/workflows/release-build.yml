@@ -136,57 +136,9 @@ jobs:
       - name: Verify codesign
         run: codesign -dvv .build/Build/Products/Release/Reaper.app
 
-      - name: Package for notarization
+      # Not notarized for now, like Plasm's builds: Gatekeeper asks before the first launch.
+      - name: Package
         run: ditto -c -k --sequesterRsrc --keepParent .build/Build/Products/Release/Reaper.app Reaper.zip
-
-      - name: Notarize
-        env:
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_ID_PASSWORD: ${{ secrets.APPLE_ID_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          RESULT=$(xcrun notarytool submit Reaper.zip \
-            --apple-id "$APPLE_ID" \
-            --password "$APPLE_ID_PASSWORD" \
-            --team-id "$APPLE_TEAM_ID" \
-            --wait 2>&1)
-          echo "$RESULT"
-
-          ID=$(echo "$RESULT" | grep "id:" | head -1 | awk '{print $2}')
-          STATUS=$(echo "$RESULT" | grep "status:" | tail -1 | awk '{print $2}')
-
-          if [ "$STATUS" != "Accepted" ]; then
-            echo "Notarization failed with status: $STATUS"
-            echo "Fetching notarization log..."
-            xcrun notarytool log "$ID" \
-              --apple-id "$APPLE_ID" \
-              --password "$APPLE_ID_PASSWORD" \
-              --team-id "$APPLE_TEAM_ID" || true
-            exit 1
-          fi
-
-      - name: Wait for ticket propagation
-        run: |
-          echo "Waiting 60s for Apple notarization ticket to propagate..."
-          sleep 60
-
-      - name: Staple
-        continue-on-error: true
-        run: |
-          for i in $(seq 1 5); do
-            if xcrun stapler staple .build/Build/Products/Release/Reaper.app; then
-              exit 0
-            fi
-            echo "Staple attempt $i failed, waiting 30s..."
-            sleep 30
-          done
-          echo "::warning::Stapling failed — app is still notarized and will work, Gatekeeper checks online instead"
-          exit 1
-
-      - name: Re-package with stapled ticket
-        run: |
-          rm Reaper.zip
-          ditto -c -k --sequesterRsrc --keepParent .build/Build/Products/Release/Reaper.app Reaper.zip
 
       - name: Sign update with EdDSA (Sparkle)
         id: sparkle_sign
@@ -221,7 +173,7 @@ jobs:
           SHORT_SHA=$(echo "$FULL_SHA" | cut -c1-7)
           gh release create "$TAG" \
             --title "Reaper ${TAG}" \
-            --notes "Automated build from main (${SHORT_SHA}). Signed and notarized." \
+            --notes "Automated build from main (${SHORT_SHA}). Signed with Developer ID, not notarized." \
             --target "${FULL_SHA}" \
             Reaper.zip
 

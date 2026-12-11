@@ -140,6 +140,18 @@ jobs:
       - name: Package
         run: ditto -c -k --sequesterRsrc --keepParent .build/Build/Products/Release/Reaper.app Reaper.zip
 
+      # What people install from, like Plasm's: the app beside a link to Applications.
+      # Installed copies keep updating themselves from Reaper.zip through the appcast.
+      - name: Make disk image
+        run: |
+          IDENTITY=$(security find-identity -v -p codesigning | grep "Developer ID Application" | head -1 | sed 's/.*"\(.*\)".*/\1/')
+          IMAGE="$RUNNER_TEMP/image"
+          mkdir -p "$IMAGE"
+          ditto .build/Build/Products/Release/Reaper.app "$IMAGE/Reaper.app"
+          ln -s /Applications "$IMAGE/Applications"
+          hdiutil create -quiet -volname Reaper -srcfolder "$IMAGE" -format UDZO Reaper.dmg
+          codesign --force --sign "$IDENTITY" --timestamp Reaper.dmg
+
       - name: Sign update with EdDSA (Sparkle)
         id: sparkle_sign
         env:
@@ -175,7 +187,7 @@ jobs:
             --title "Reaper ${TAG}" \
             --notes "Automated build from main (${SHORT_SHA}). Signed with Developer ID, not notarized." \
             --target "${FULL_SHA}" \
-            Reaper.zip
+            Reaper.dmg Reaper.zip
 
       - name: Update Homebrew tap
         env:

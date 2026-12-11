@@ -25,15 +25,11 @@ A lightweight macOS menu bar app for monitoring and killing processes. Like Acti
 
 ## Install
 
-### Homebrew
+Download [Reaper.dmg](https://github.com/nclandrei/reaper/releases/latest/download/Reaper.dmg), open it and drag Reaper to Applications. Releases are signed with Developer ID but not notarized yet, so the first launch needs **System Settings → Privacy & Security → Open Anyway**. After that, Reaper checks for updates once a day and installs them itself; **Check for updates** in Settings checks at once.
 
-```
-brew install --cask nclandrei/tap/reaper
-```
+Homebrew also works: `brew install --cask nclandrei/tap/reaper`.
 
-### Manual
-
-Download the latest `.dmg` from [Releases](https://github.com/nclandrei/reaper/releases) and drag Reaper to Applications.
+A copy built with `Scripts/build.sh --install` has no update feed, so it never updates itself. Replace it with the disk image to get updates again.
 
 ## Build from Source
 

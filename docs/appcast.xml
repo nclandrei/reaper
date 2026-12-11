@@ -197,5 +197,17 @@
       sparkle:edSignature="2WfH5mhMxRSAjyK8oQm0TQQWzns0IT4DWGxCjgzCTaFK+YpTFdIlqyrHSGjBt+ElXCN47VrhGF5Rbw4A3f7wBQ=="
     />
   </item>
+      <item>
+    <title>Reaper v20261211.190625</title>
+    <pubDate>Fri, 11 Dec 2026 19:09:21 +0000</pubDate>
+    <sparkle:version>20261211.190625</sparkle:version>
+    <sparkle:shortVersionString>1.0.6</sparkle:shortVersionString>
+    <enclosure
+      url="https://github.com/nclandrei/reaper/releases/download/v20261211.190625/Reaper.zip"
+      length="3432188"
+      type="application/octet-stream"
+      sparkle:edSignature="FXSbvlZniTfpie3iulAfPIvd7AKGfUrMnvn4gOpZVOJxJAvSLzEjtybqnkFw00qZVSdDDM+whRJDxmqM14ynBQ=="
+    />
+  </item>
   </channel>
 </rss>
